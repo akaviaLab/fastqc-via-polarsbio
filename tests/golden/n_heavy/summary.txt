@@ -1,0 +1,10 @@
+PASS	Basic Statistics	n_heavy.fastq
+FAIL	Per base sequence quality	n_heavy.fastq
+PASS	Per sequence quality scores	n_heavy.fastq
+WARN	Per base sequence content	n_heavy.fastq
+WARN	Per sequence GC content	n_heavy.fastq
+FAIL	Per base N content	n_heavy.fastq
+PASS	Sequence Length Distribution	n_heavy.fastq
+PASS	Sequence Duplication Levels	n_heavy.fastq
+WARN	Overrepresented sequences	n_heavy.fastq
+PASS	Adapter Content	n_heavy.fastq

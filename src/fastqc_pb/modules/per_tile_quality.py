@@ -14,17 +14,24 @@ COLUMNS = ["Tile", "Base", "Mean"]
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
     """Per tile sequence quality.
 
-    For each tile and bin (``base_groups(max_length, cfg.nogroup)``): the tile's mean Phred
-    over the bin (``sum_qchar / n - offset``). Then, per bin, subtract the average of those
-    tile means.
+    FastQC 0.12.1's ``PerTileQualityScores.getPercentages`` (checked with ``javap`` and
+    exactly against the goldens):
+
+    1. Bins: ``base_groups(L, cfg.nogroup)`` with ``L`` = the highest position in
+       ``tile_pos_qual``.
+    2. Per tile and position with data: ``m[t, p] = sum_qchar / n - offset``.
+    3. Per tile and bin: ``v[t, bin]`` = plain average of ``m[t, p]`` over the bin's
+       positions **where that tile has data**; ``0.0`` if it has none in that bin.
+    4. Per bin: ``avg[bin]`` = mean of ``v[t, bin]`` over **all** tiles (zeros included).
+    5. ``Mean`` = ``v[t, bin] - avg[bin]``, for every tile and every bin.
 
     Returns
     -------
     result : ModuleResult or None
-        ``None`` when ``tables.tile_pos_qual`` is empty (FastQC omits the module).
-        Otherwise ``name=NAME``, ``columns=COLUMNS``; ``Mean`` is the deviation (negative =
-        worse than average). Rows are sorted by tile (numerically when every tile is an
-        integer), then by bin. ``Tile`` is a string, ``Base`` a group label, ``Mean`` a float.
+        ``None`` when ``tables.tiles_disabled`` or ``tables.tile_pos_qual`` is empty
+        (FastQC omits the module). Otherwise ``name=NAME``, ``columns=COLUMNS``, one row per
+        tile x bin, sorted by tile then bin; ``Mean`` is the deviation (negative = worse
+        than average). ``Tile`` is an int, ``Base`` a group label, ``Mean`` a float.
 
         ``status``: ``max_deviation`` = the largest ``-Mean`` (how far a tile falls *below*
         average). ``"fail"`` if it is > ``tile.error``; ``"warn"`` if > ``tile.warn``.

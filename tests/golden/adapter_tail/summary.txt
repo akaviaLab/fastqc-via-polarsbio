@@ -1,0 +1,10 @@
+PASS	Basic Statistics	adapter_tail.fastq
+PASS	Per base sequence quality	adapter_tail.fastq
+PASS	Per sequence quality scores	adapter_tail.fastq
+FAIL	Per base sequence content	adapter_tail.fastq
+FAIL	Per sequence GC content	adapter_tail.fastq
+PASS	Per base N content	adapter_tail.fastq
+PASS	Sequence Length Distribution	adapter_tail.fastq
+PASS	Sequence Duplication Levels	adapter_tail.fastq
+WARN	Overrepresented sequences	adapter_tail.fastq
+FAIL	Adapter Content	adapter_tail.fastq

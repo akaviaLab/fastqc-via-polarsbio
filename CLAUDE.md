@@ -1,10 +1,12 @@
 # CLAUDE.md
 
 ## Project basics
+
 - Package `fastqc_pb` (src layout); plan and status in `PLAN.md`.
 - Conda env `fastqc-pb` (`~/miniforge3/envs/fastqc-pb`); run tools as
   `~/miniforge3/envs/fastqc-pb/bin/{python,pytest,ruff}`.
 - Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
+- Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off).
 - Division of work: Claude writes tests and skeletons (signatures plus docstrings,
   bodies `raise NotImplementedError`); the user writes the implementations. Don't fill in
   `NotImplementedError` bodies unless asked.
@@ -12,6 +14,7 @@
   (toy inputs, or `javap -c` on its classes) rather than from memory.
 
 ## Docstring style: numpy
+
 Every public function, method, property and dataclass gets a numpy-style docstring.
 Docstrings in the skeleton are the spec, so they must be precise.
 
@@ -43,6 +46,7 @@ def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
 ```
 
 Rules:
+
 - **`Returns` always names the returned value** (`interval : int`, not just `int`), so it is
   clear *what* is returned (e.g. `linear_interval` returns `interval`, not `group_count`).
 - **Types match the annotations exactly**, written the numpy way:

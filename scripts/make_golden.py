@@ -68,7 +68,9 @@ def run_one(fastqc: str, src: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--fastqc", default=shutil.which("fastqc") or "fastqc")
+    env_fastqc = Path(sys.executable).with_name("fastqc")  # same conda env as this Python
+    default = str(env_fastqc) if env_fastqc.exists() else (shutil.which("fastqc") or "fastqc")
+    ap.add_argument("--fastqc", default=default)
     ap.add_argument("--only", nargs="*", help="input file names to (re)generate")
     args = ap.parse_args(argv)
 

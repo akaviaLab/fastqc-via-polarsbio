@@ -1,0 +1,10 @@
+PASS	Basic Statistics	gc_skewed.fastq
+PASS	Per base sequence quality	gc_skewed.fastq
+PASS	Per sequence quality scores	gc_skewed.fastq
+PASS	Per base sequence content	gc_skewed.fastq
+FAIL	Per sequence GC content	gc_skewed.fastq
+PASS	Per base N content	gc_skewed.fastq
+PASS	Sequence Length Distribution	gc_skewed.fastq
+PASS	Sequence Duplication Levels	gc_skewed.fastq
+WARN	Overrepresented sequences	gc_skewed.fastq
+PASS	Adapter Content	gc_skewed.fastq

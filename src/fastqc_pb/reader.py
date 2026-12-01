@@ -9,8 +9,10 @@ import polars as pl
 
 from fastqc_pb.config import Format
 
-#: Columns every LazyFrame returned by :func:`scan_reads` has (all Utf8).
-READ_COLUMNS = ("name", "sequence", "quality_scores")
+#: Columns every LazyFrame returned by :func:`scan_reads` has, in this order (all String).
+#: ``description`` is the header text after the first whitespace (``None`` when absent,
+#: and always ``None`` for BAM); FastQC needs it to find Illumina tiles.
+READ_COLUMNS = ("name", "description", "sequence", "quality_scores")
 
 
 @dataclass(frozen=True)
@@ -55,15 +57,16 @@ def detect_format(path: str | Path) -> Format:
 def scan_reads(path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     """Lazily scan reads with polars-bio.
 
-    FASTQ: ``pb.scan_fastq`` (it also yields ``description``, which is dropped).
+    FASTQ: ``pb.scan_fastq`` already yields ``name``, ``description``, ``sequence`` and
+    ``quality_scores``.
 
     BAM: ``pb.scan_bam`` yields the sequence as stored, i.e. on the reference
-    forward strand, plus a ``flags`` column. Like FastQC:
+    forward strand, plus a ``flags`` column. Like FastQC 0.12.1 (checked on a toy BAM):
 
     * reads with flag ``0x10`` (reverse strand) are reverse-complemented and their
       quality string is reversed, so they look like the original read;
-    * secondary (``0x100``) and supplementary (``0x800``) alignments are dropped;
-    * unmapped reads (``0x4``) are kept.
+    * **every** record is kept: unmapped (``0x4``), secondary (``0x100``) and
+      supplementary (``0x800``) included.
 
     Parameters
     ----------
@@ -75,8 +78,9 @@ def scan_reads(path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     Returns
     -------
     reads : polars.LazyFrame
-        LazyFrame with exactly the columns in :data:`READ_COLUMNS` (all String).
-        ``quality_scores`` is the raw ASCII quality string (no offset applied).
+        LazyFrame with exactly the columns in :data:`READ_COLUMNS`, in that order (all
+        String). ``quality_scores`` is the raw ASCII quality string (no offset applied).
+        ``description`` is ``None`` for BAM.
 
     Raises
     ------

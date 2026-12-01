@@ -17,11 +17,21 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Returns
     -------
     result : ModuleResult
-        ``name=NAME``, ``columns=COLUMNS``. When every read has the same length,
-        a single row, e.g. ``"150"`` -> ``3.0``. Otherwise FastQC bins lengths between
-        min and max into labels like ``"35-39"``, including empty bins. Match FastQC 0.12.1
-        (``SequenceLengthDistribution``); the parity goldens check it. ``Length`` is a
-        string and ``Count`` a float.
+        ``name=NAME``, ``columns=COLUMNS``. ``Length`` is a string and ``Count`` a float.
+        When every read has the same length: a single row, e.g. ``"150"`` -> ``3.0``.
+        Otherwise, with ``lo``/``hi`` the min/max length:
+
+        * ``interval`` = the first of 1, 2, 5, 10, 20, 50, 100, ... with
+          ``(hi - lo) // interval < 50``;
+        * bins start at ``start = (lo // interval) * interval`` and step by ``interval``
+          while ``start <= hi``; empty bins are included;
+        * label: ``"s"`` when ``interval == 1``, else
+          ``f"{s}-{min(s + interval - 1, hi + 1)}"`` (yes, ``hi + 1``: FastQC's last
+          label overshoots by one).
+
+        Checked against FastQC 0.12.1: lengths 0..10 -> ``"0"``..``"10"``; 20..60 ->
+        ``"20"``..``"60"``; 50..150 -> ``"50-54"``..``"145-149"``, ``"150-151"``;
+        1..300 -> ``"0-9"``..``"290-299"``, ``"300-301"``; 5..309 -> ..., ``"300-309"``.
 
         ``status``: ``"fail"`` if ``sequence_length.error != 0`` and any read has length 0;
         ``"warn"`` if ``sequence_length.warn != 0`` and more than one length occurs.

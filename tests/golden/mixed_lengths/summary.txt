@@ -1,0 +1,10 @@
+PASS	Basic Statistics	mixed_lengths.fastq
+PASS	Per base sequence quality	mixed_lengths.fastq
+PASS	Per sequence quality scores	mixed_lengths.fastq
+FAIL	Per base sequence content	mixed_lengths.fastq
+WARN	Per sequence GC content	mixed_lengths.fastq
+PASS	Per base N content	mixed_lengths.fastq
+FAIL	Sequence Length Distribution	mixed_lengths.fastq
+PASS	Sequence Duplication Levels	mixed_lengths.fastq
+WARN	Overrepresented sequences	mixed_lengths.fastq
+PASS	Adapter Content	mixed_lengths.fastq

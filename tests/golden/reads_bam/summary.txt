@@ -1,0 +1,10 @@
+PASS	Basic Statistics	reads_bam.bam
+FAIL	Per base sequence quality	reads_bam.bam
+FAIL	Per sequence quality scores	reads_bam.bam
+WARN	Per base sequence content	reads_bam.bam
+FAIL	Per sequence GC content	reads_bam.bam
+PASS	Per base N content	reads_bam.bam
+PASS	Sequence Length Distribution	reads_bam.bam
+PASS	Sequence Duplication Levels	reads_bam.bam
+WARN	Overrepresented sequences	reads_bam.bam
+PASS	Adapter Content	reads_bam.bam

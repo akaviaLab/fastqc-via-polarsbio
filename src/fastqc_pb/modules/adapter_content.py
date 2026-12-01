@@ -22,10 +22,12 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     result : ModuleResult
         ``name=NAME``. ``columns`` is ``["Position", *adapter names in list order]``
         (adapters from ``load_adapters(cfg.adapters_path)``; ``adapter_pos`` holds the same
-        names). One row per bin; ``Position`` is a group label, the rest are floats. When
-        the span is <= 0 (all reads shorter than the adapters), the table has no rows.
+        names). One row per bin; ``Position`` is a group label, the rest are floats.
 
         ``status``: ``"fail"`` if any value is > ``adapter.error``; ``"warn"`` if >
         ``adapter.warn``.
+
+        When the span is <= 0 (all reads shorter than the longest adapter), the table has
+        no rows and the status is ``"warn"`` (FastQC 0.12.1 does exactly this).
     """
     raise NotImplementedError

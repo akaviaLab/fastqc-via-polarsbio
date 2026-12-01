@@ -1,0 +1,10 @@
+PASS	Basic Statistics	overrepresented.fastq
+PASS	Per base sequence quality	overrepresented.fastq
+PASS	Per sequence quality scores	overrepresented.fastq
+PASS	Per base sequence content	overrepresented.fastq
+FAIL	Per sequence GC content	overrepresented.fastq
+PASS	Per base N content	overrepresented.fastq
+PASS	Sequence Length Distribution	overrepresented.fastq
+PASS	Sequence Duplication Levels	overrepresented.fastq
+FAIL	Overrepresented sequences	overrepresented.fastq
+PASS	Adapter Content	overrepresented.fastq

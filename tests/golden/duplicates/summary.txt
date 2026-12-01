@@ -1,0 +1,10 @@
+PASS	Basic Statistics	duplicates.fastq
+PASS	Per base sequence quality	duplicates.fastq
+PASS	Per sequence quality scores	duplicates.fastq
+FAIL	Per base sequence content	duplicates.fastq
+FAIL	Per sequence GC content	duplicates.fastq
+PASS	Per base N content	duplicates.fastq
+PASS	Sequence Length Distribution	duplicates.fastq
+FAIL	Sequence Duplication Levels	duplicates.fastq
+FAIL	Overrepresented sequences	duplicates.fastq
+PASS	Adapter Content	duplicates.fastq

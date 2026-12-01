@@ -1,0 +1,10 @@
+PASS	Basic Statistics	long_reads_200bp.fastq
+FAIL	Per base sequence quality	long_reads_200bp.fastq
+WARN	Per sequence quality scores	long_reads_200bp.fastq
+WARN	Per base sequence content	long_reads_200bp.fastq
+WARN	Per sequence GC content	long_reads_200bp.fastq
+PASS	Per base N content	long_reads_200bp.fastq
+PASS	Sequence Length Distribution	long_reads_200bp.fastq
+PASS	Sequence Duplication Levels	long_reads_200bp.fastq
+WARN	Overrepresented sequences	long_reads_200bp.fastq
+PASS	Adapter Content	long_reads_200bp.fastq

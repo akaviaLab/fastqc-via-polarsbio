@@ -45,6 +45,10 @@ def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT
     ``extra`` item, then ``#`` + tab-joined columns, then the rows (tab-joined,
     via :func:`format_value`), then ``>>END_MODULE``.
 
+    A module whose table has **no rows** gets no ``#`` column line (FastQC writes just
+    ``>>Overrepresented sequences\\tpass`` then ``>>END_MODULE`` when nothing is
+    overrepresented).
+
     Parameters
     ----------
     results : list of ModuleResult

@@ -35,6 +35,7 @@ markers = [
     "nfcore: needs the nf-core test datasets (downloaded; skipped when offline)",
     "multiqc: needs the multiqc executable",
     "slow: slow tests (run `pytest -m 'not slow'` for a fast loop)",
+    "merge: merge_tables tests (skip with `-m 'not merge'` until it is implemented)",
 ]
 
 [tool.ruff]

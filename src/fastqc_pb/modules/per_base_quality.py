@@ -24,7 +24,14 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
 
     Phred = ``qchar - tables.encoding.offset``. For each **position**: the mean, plus
     percentiles 50/25/75/10/90 from ``_common.phred_percentile``. A bin's value is the
-    plain average of its positions' values (FastQC does this, not a pooled percentile).
+    plain average of its positions' values (FastQC does this, not a pooled percentile),
+    with two FastQC 0.12.1 rules (checked with ``javap``):
+
+    * **Mean**: average over the bin's positions that have at least 1 base
+      (0.0 if none).
+    * **Percentiles**: average over the bin's positions with **more than 100** bases.
+      If no position in the bin has > 100 bases, the value is ``NaN``. So files with
+      <= 100 reads have NaN in every percentile column.
 
     Returns
     -------

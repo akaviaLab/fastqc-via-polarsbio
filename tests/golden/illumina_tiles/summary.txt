@@ -1,0 +1,11 @@
+PASS	Basic Statistics	illumina_tiles.fastq
+PASS	Per base sequence quality	illumina_tiles.fastq
+FAIL	Per tile sequence quality	illumina_tiles.fastq
+PASS	Per sequence quality scores	illumina_tiles.fastq
+WARN	Per base sequence content	illumina_tiles.fastq
+PASS	Per sequence GC content	illumina_tiles.fastq
+PASS	Per base N content	illumina_tiles.fastq
+PASS	Sequence Length Distribution	illumina_tiles.fastq
+PASS	Sequence Duplication Levels	illumina_tiles.fastq
+WARN	Overrepresented sequences	illumina_tiles.fastq
+PASS	Adapter Content	illumina_tiles.fastq

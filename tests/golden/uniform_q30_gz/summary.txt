@@ -1,0 +1,10 @@
+PASS	Basic Statistics	uniform_q30_gz.fastq.gz
+PASS	Per base sequence quality	uniform_q30_gz.fastq.gz
+PASS	Per sequence quality scores	uniform_q30_gz.fastq.gz
+WARN	Per base sequence content	uniform_q30_gz.fastq.gz
+WARN	Per sequence GC content	uniform_q30_gz.fastq.gz
+PASS	Per base N content	uniform_q30_gz.fastq.gz
+PASS	Sequence Length Distribution	uniform_q30_gz.fastq.gz
+PASS	Sequence Duplication Levels	uniform_q30_gz.fastq.gz
+WARN	Overrepresented sequences	uniform_q30_gz.fastq.gz
+PASS	Adapter Content	uniform_q30_gz.fastq.gz

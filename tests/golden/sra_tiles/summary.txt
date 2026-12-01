@@ -1,0 +1,11 @@
+PASS	Basic Statistics	sra_tiles.fastq
+WARN	Per base sequence quality	sra_tiles.fastq
+WARN	Per tile sequence quality	sra_tiles.fastq
+WARN	Per sequence quality scores	sra_tiles.fastq
+WARN	Per base sequence content	sra_tiles.fastq
+WARN	Per sequence GC content	sra_tiles.fastq
+PASS	Per base N content	sra_tiles.fastq
+PASS	Sequence Length Distribution	sra_tiles.fastq
+PASS	Sequence Duplication Levels	sra_tiles.fastq
+WARN	Overrepresented sequences	sra_tiles.fastq
+PASS	Adapter Content	sra_tiles.fastq

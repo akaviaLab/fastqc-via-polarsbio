@@ -29,7 +29,7 @@ READ_HIST_SCHEMA = {
 POS_QUAL_SCHEMA = {"position": pl.UInt32, "qchar": pl.UInt32, "count": pl.UInt64}
 POS_BASE_SCHEMA = {"position": pl.UInt32, "base": pl.String, "count": pl.UInt64}
 TILE_POS_QUAL_SCHEMA = {
-    "tile": pl.String,
+    "tile": pl.Int64,  # FastQC parses tiles as integers ("011" -> 11)
     "position": pl.UInt32,
     "sum_qchar": pl.UInt64,  # sum of ASCII quality codes
     "n": pl.UInt64,
@@ -59,17 +59,31 @@ class Tables:
         lowercase input is uppercased; other characters are not counted).
         Feeds Per base sequence content, Per base N content and %GC.
     tile_pos_qual : polars.DataFrame
-        ``(tile, position) -> sum_qchar, n``. Empty when the read names carry
-        no Illumina tile. Sampling follows FastQC and uses each read's **global** 1-based
-        index in the file (``start_index`` + its 1-based index within the chunk): every read
-        with global index <= 10,000 is counted, and after that only reads whose global
-        index is divisible by 10.
+        ``(tile, position) -> sum_qchar, n``, following FastQC 0.12.1's
+        ``PerTileQualityScores.processSequence`` (checked with ``javap``):
+
+        * Reads with an empty quality string are skipped entirely (not even counted).
+        * Sampling: each remaining read gets a **global** 1-based index (``start_index`` +
+          its index among this chunk's non-empty reads). Reads with index <= 10,000 are
+          used; after that only indices divisible by 10.
+        * The tile comes from the read's header, ``name`` + ``" "`` + ``description``
+          (see :func:`tile_header`), via :func:`tile_split_position` (decided once, by the
+          first sampled read) and :func:`parse_tile`.
+        * If the first sampled read has no tile, or any later sampled read's tile can't be
+          parsed, tiles are **disabled**: ``tiles_disabled`` is true and this table is empty.
+    tile_split_position : int or None
+        The ``:``-field index the tiles come from (4 or 2), fixed by the first sampled read;
+        ``None`` while no read has been sampled (or when tiles are disabled by it).
+    tiles_disabled : bool
+        True when FastQC would drop Per tile sequence quality (see ``tile_pos_qual``).
     adapter_pos : polars.DataFrame
         ``(adapter, first_pos) -> count``. A read is counted once per adapter,
         at the first (leftmost) exact occurrence. Modules turn this into cumulative %.
     dup_counts : polars.DataFrame
         ``seq -> count`` for duplication/overrepresented. ``seq`` is the read
-        truncated to 50bp if the read is longer than 75bp, else the whole read.
+        truncated to its first 50bp if the read is longer than 50bp, else the whole read
+            (FastQC 0.12.1 ``OverRepresentedSeqs``, checked with ``javap``; older FastQC
+            versions used "longer than 75bp").
         Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
         tracked; occurrences of tracked values keep being counted after the limit.
     dup_count_at_limit : int
@@ -89,6 +103,8 @@ class Tables:
     tile_pos_qual: pl.DataFrame
     adapter_pos: pl.DataFrame
     dup_counts: pl.DataFrame
+    tile_split_position: int | None
+    tiles_disabled: bool
     dup_count_at_limit: int
     total_reads: int
     min_qchar: int | None
@@ -118,24 +134,59 @@ class Tables:
         raise NotImplementedError
 
 
-def extract_tile(name: str) -> str | None:
-    """Get the tile from an Illumina read name, as FastQC does.
-
-    Split the name (up to the first whitespace) on ``:``:
-
-    * 7 or more fields (Casava 1.8+: ``inst:run:flowcell:lane:tile:x:y``) -> field 4 (0-based)
-    * 5 or 6 fields (older: ``inst:lane:tile:x:y``) -> field 2
-    * otherwise -> ``None``
+def tile_header(name: str, description: str | None) -> str:
+    """The header text FastQC searches for a tile (its ``Sequence.getID()``).
 
     Parameters
     ----------
     name : str
-        Read name as in the ``name`` column (no leading ``@``).
+        The ``name`` column.
+    description : str or None
+        The ``description`` column.
 
     Returns
     -------
-    tile : str or None
-        The tile field as a string, or ``None`` if the name has no tile.
+    header : str
+        ``name`` when ``description`` is ``None`` or empty, else ``f"{name} {description}"``.
+        E.g. SRA-style ``ERR5069949.2151832`` + ``NS500628:121:HK3MMAFX2:2:21208:10793:15304/1``.
+    """
+    raise NotImplementedError
+
+
+def tile_split_position(header: str) -> int | None:
+    """Which ``:``-separated field holds the tile, decided from one header.
+
+    Parameters
+    ----------
+    header : str
+        From :func:`tile_header`.
+
+    Returns
+    -------
+    split_position : int or None
+        ``header.split(":")`` has >= 7 fields (Casava 1.8+, e.g.
+        ``inst:run:flowcell:lane:tile:x:y``) -> 4; 5 or 6 fields (older
+        ``inst:lane:tile:x:y``) -> 2; fewer -> ``None`` (no tiles).
+    """
+    raise NotImplementedError
+
+
+def parse_tile(header: str, split_position: int) -> int | None:
+    """The tile number in one header, like FastQC's ``Integer.parseInt``.
+
+    Parameters
+    ----------
+    header : str
+        From :func:`tile_header`.
+    split_position : int
+        From :func:`tile_split_position`.
+
+    Returns
+    -------
+    tile : int or None
+        ``int(header.split(":")[split_position])``, or ``None`` when there are not more
+        than ``split_position`` fields or the field is not an integer (optional sign,
+        digits only; ``"011"`` -> 11, ``" 11"`` -> None).
     """
     raise NotImplementedError
 
@@ -164,9 +215,9 @@ def compute_tables(
     filename : str
         Stored in ``Tables.filename`` (file name without directory).
     start_index : int, default 0
-        Number of reads in the file before this chunk (0 for a whole file
-        or the first chunk). Used only for tile sampling, so the tiles of separately
-        computed chunks merge exactly.
+        Number of reads **with a non-empty quality string** in the file before this chunk
+        (0 for a whole file or the first chunk). Used only for tile sampling, so the
+        tiles of separately computed chunks merge exactly.
 
     Returns
     -------
@@ -183,7 +234,10 @@ def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Table
     ``filename`` comes from ``a``.
 
     ``tile_pos_qual`` is summed like the other count tables. This is exact provided ``b``
-    was computed with ``start_index = a.total_reads`` (plus ``a``'s own start index).
+    was computed with ``start_index`` = ``a``'s start index + ``a``'s number of non-empty
+    reads (``a.total_reads`` minus its length-0 reads). Tile state: ``tile_split_position``
+    is ``a``'s if set, else ``b``'s; the result is disabled (empty tile table) if either
+    input is, or if both have a split position and they differ.
 
     ``dup_counts`` and ``dup_count_at_limit`` depend on read order. The merge is exact only
     while the combined number of distinct ``seq`` values is at most ``dup_unique_limit``.

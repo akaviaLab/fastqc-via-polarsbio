@@ -1,0 +1,7 @@
+# markdownlint-cli2 config: all default rules, except line length (tables and long
+# prose lines in plans/notes are not wrapped).
+config:
+  default: true
+  MD013: false
+ignores:
+  - "tests/data/**"

@@ -1,0 +1,394 @@
+"""aggregate.py: compute_tables against the pure-Python reference, FastQC's per-read
+rules, and merge_tables (marker ``merge``)."""
+
+from __future__ import annotations
+
+import polars as pl
+import pytest
+from polars.testing import assert_frame_equal
+
+from fastqc_pb.adapters import Adapter
+from fastqc_pb.aggregate import (
+    ADAPTER_POS_SCHEMA,
+    DUP_COUNTS_SCHEMA,
+    POS_BASE_SCHEMA,
+    POS_QUAL_SCHEMA,
+    READ_HIST_SCHEMA,
+    TILE_POS_QUAL_SCHEMA,
+    Tables,
+    compute_tables,
+    merge_tables,
+    parse_tile,
+    tile_header,
+    tile_split_position,
+)
+from fastqc_pb.config import Config
+from fastqc_pb.reader import Encoding, scan_reads
+from helpers.fastq import Read, phred
+from helpers.reference import DEFAULT_ADAPTERS, SORT_KEYS, canonical, reference_tables
+from helpers.synthetic import FILES
+
+TABLES = list(SORT_KEYS)
+SCHEMAS = {
+    "read_hist": READ_HIST_SCHEMA,
+    "pos_qual": POS_QUAL_SCHEMA,
+    "pos_base": POS_BASE_SCHEMA,
+    "tile_pos_qual": TILE_POS_QUAL_SCHEMA,
+    "adapter_pos": ADAPTER_POS_SCHEMA,
+    "dup_counts": DUP_COUNTS_SCHEMA,
+}
+
+
+def tables_from_reads(write_reads, reads, cfg=None, adapters=None, start_index=0, name="r.fastq"):
+    """compute_tables on reads written to a temp FASTQ."""
+    path = write_reads(reads, name)
+    return compute_tables(
+        scan_reads(path),
+        cfg or Config(),
+        DEFAULT_ADAPTERS if adapters is None else adapters,
+        name,
+        start_index=start_index,
+    )
+
+
+def assert_tables_equal(got: Tables, want: Tables):
+    for t in TABLES:
+        g, w = getattr(got, t), getattr(want, t)
+        assert dict(g.schema) == SCHEMAS[t], f"{t} schema"
+        assert_frame_equal(canonical(g, t), canonical(w, t), check_row_order=True), t
+    assert got.tile_split_position == want.tile_split_position
+    assert got.tiles_disabled == want.tiles_disabled
+    assert got.dup_count_at_limit == want.dup_count_at_limit
+    assert got.total_reads == want.total_reads
+    assert got.min_qchar == want.min_qchar
+    assert got.filename == want.filename
+
+
+# ---------------------------------------------------------------- whole fixtures
+@pytest.mark.parametrize("fname", list(FILES))
+def test_compute_tables_matches_reference(synthetic_dir, fname):
+    builder, _ = FILES[fname]
+    got = compute_tables(scan_reads(synthetic_dir / fname), Config(), DEFAULT_ADAPTERS, fname)
+    assert_tables_equal(got, reference_tables(builder(), filename=fname))
+
+
+def test_schemas_on_empty_tables(write_reads):
+    """Tables with no rows still have the documented schemas (no tiles, no adapters)."""
+    t = tables_from_reads(write_reads, [Read("plain", "ACGT", phred(30, 4))])
+    assert t.tile_pos_qual.height == 0
+    assert t.adapter_pos.height == 0
+    for name in TABLES:
+        assert dict(getattr(t, name).schema) == SCHEMAS[name], name
+
+
+# ---------------------------------------------------------------- per-read rules
+def test_read_hist_mean_qchar_is_floored(write_reads):
+    reads = [
+        Read("a", "ACGT", phred([30, 30, 30, 31])),  # mean code 63.25 -> 63
+        Read("b", "GGCN", phred([20, 21, 20, 21])),  # mean code 53.5 -> 53
+        Read("c", "", ""),  # length 0 -> (0, 0, 0, 0)
+    ]
+    t = tables_from_reads(write_reads, reads)
+    rows = set(
+        t.read_hist.select("length", "gc_count", "n_count", "mean_qchar", "count").iter_rows()
+    )
+    assert rows == {(4, 2, 0, 63, 1), (4, 3, 1, 53, 1), (0, 0, 0, 0, 1)}
+
+
+def test_pos_base_uppercases_and_ignores_other_chars(write_reads):
+    reads = [Read("a", "acgtnRY", phred(30, 7))]
+    t = tables_from_reads(write_reads, reads)
+    rows = set(t.pos_base.iter_rows())
+    assert rows == {(1, "A", 1), (2, "C", 1), (3, "G", 1), (4, "T", 1), (5, "N", 1)}
+    assert t.pos_qual.height == 7  # qualities are counted at every position
+
+
+def test_pos_qual_counts_raw_codes(write_reads):
+    reads = [Read("a", "AC", "I#"), Read("b", "AC", "I!")]
+    t = tables_from_reads(write_reads, reads)
+    assert set(t.pos_qual.iter_rows()) == {(1, 73, 2), (2, 35, 1), (2, 33, 1)}
+    assert t.min_qchar == 33
+
+
+def test_scalars(write_reads):
+    reads = [Read(f"r{i}", "ACGT", phred(30, 4)) for i in range(7)]
+    t = tables_from_reads(write_reads, reads, name="sample.fastq")
+    assert t.total_reads == 7
+    assert t.filename == "sample.fastq"
+    assert t.min_qchar == 63
+
+
+@pytest.mark.parametrize(
+    ("name", "desc", "header"),
+    [
+        ("r1", None, "r1"),
+        ("r1", "", "r1"),
+        ("ERR1.5", "NS5:121:HK3:2:21208:10793:15304/1", "ERR1.5 NS5:121:HK3:2:21208:10793:15304/1"),
+    ],
+)
+def test_tile_header(name, desc, header):
+    assert tile_header(name, desc) == header
+
+
+@pytest.mark.parametrize(
+    ("header", "split"),
+    [
+        ("SIM:1:FCX:1:1101:1000:2000", 4),
+        ("SIM:1:FCX:1:2204:10:20 1:N:0:ATCACG", 4),
+        ("ERR1.5 NS5:121:HK3:2:21208:10793:15304/1", 4),
+        ("HWI:1:2101:100:200", 2),
+        ("HWI:1:2101:100:200:extra", 2),
+        ("a:b:c:d", None),
+        ("read1", None),
+        ("", None),
+    ],
+)
+def test_tile_split_position(header, split):
+    assert tile_split_position(header) == split
+
+
+@pytest.mark.parametrize(
+    ("header", "split", "tile"),
+    [
+        ("SIM:1:FCX:1:1101:1000:2000", 4, 1101),
+        ("ERR1.5 NS5:121:HK3:2:21208:10793:15304/1", 4, 21208),
+        ("HWI:1:2101:100:200", 2, 2101),
+        ("X:1:F:1:011:1:1", 4, 11),
+        ("X:1:F:1:-3:1:1", 4, -3),
+        ("A:B:C:D:E:F:G", 4, None),  # not an integer
+        ("X:1:F:1: 11:1:1", 4, None),  # Java parseInt rejects spaces
+        ("HWI:1:2101:100:200", 4, 200),
+        ("HWI:1:2101:100", 4, None),  # too few fields
+    ],
+)
+def test_parse_tile(header, split, tile):
+    assert parse_tile(header, split) == tile
+
+
+def test_tile_table_values(write_reads):
+    reads = [
+        Read("I:1:F:1:11:1:1", "AC", phred([30, 20])),
+        Read("I:1:F:1:11:1:2", "AC", phred([10, 20])),
+        Read("I:1:F:1:12:1:3", "A", phred([40])),
+    ]
+    t = tables_from_reads(write_reads, reads)
+    rows = set(t.tile_pos_qual.iter_rows())
+    assert rows == {(11, 1, 63 + 43, 2), (11, 2, 53 + 53, 2), (12, 1, 73, 1)}
+    assert t.tile_split_position == 4 and t.tiles_disabled is False
+
+
+def test_tile_from_description(write_reads):
+    reads = [
+        Read(f"SRR1.{i}", "A", phred(30, 1), desc=f"M:1:F:2:{2101 + i % 2}:5:6/1") for i in range(4)
+    ]
+    t = tables_from_reads(write_reads, reads)
+    assert set(t.tile_pos_qual.select("tile", "n").iter_rows()) == {(2101, 2), (2102, 2)}
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ["plain1", "I:1:F:1:11:1:1"],  # first sampled read has no tile: never enabled
+        ["I:1:F:1:11:1:1", "no_tile"],  # later read lacks the field
+        ["I:1:F:1:11:1:1", "I:1:F:1:XX:1:1"],  # later tile not an integer
+    ],
+)
+def test_tiles_disabled(write_reads, names):
+    reads = [Read(n, "AC", phred(30, 2)) for n in names]
+    t = tables_from_reads(write_reads, reads)
+    assert t.tiles_disabled is True
+    assert t.tile_pos_qual.height == 0
+
+
+def test_tile_split_fixed_by_first_read(write_reads):
+    # first read decides field 2 (5 fields); a later 7-field name still uses field 2 (-> 9, not 11)
+    reads = [Read("H:1:31:5:6", "A", phred(30, 1)), Read("I:1:9:1:11:1:1", "A", phred(30, 1))]
+    t = tables_from_reads(write_reads, reads)
+    assert t.tile_split_position == 2
+    assert set(t.tile_pos_qual.select("tile", "n").iter_rows()) == {(31, 1), (9, 1)}
+
+
+def _tile_reads(n):
+    return [Read(f"I:1:F:1:7:{i}:0", "A", phred(30, 1)) for i in range(n)]
+
+
+def test_tile_sampling_after_10000_reads(write_reads):
+    t = tables_from_reads(write_reads, _tile_reads(10_050))
+    # reads 1..10000 all counted, then 10010, 10020, ..., 10050
+    assert t.tile_pos_qual["n"].to_list() == [10_005]
+
+
+def test_tile_sampling_uses_start_index(write_reads):
+    t = tables_from_reads(write_reads, _tile_reads(10_050), start_index=5)
+    # global indices 6..10055: 6..10000 (9995 reads) + 10010..10050 (5 reads)
+    assert t.tile_pos_qual["n"].to_list() == [10_000]
+
+
+def test_tile_sampling_skips_empty_reads(write_reads):
+    reads = _tile_reads(10_000) + [Read("I:1:F:1:7:0:0", "", "")] * 5 + _tile_reads(10)
+    t = tables_from_reads(write_reads, reads)
+    # empty reads are not counted: the last 10 are indices 10001..10010, so only 10010 is used
+    assert t.tile_pos_qual["n"].to_list() == [10_001]
+
+
+def test_adapter_first_occurrence_only(write_reads):
+    ad = "AGATCGGAAGAG"
+    reads = [
+        Read("twice", "TT" + ad + "C" + ad, phred(30, 27)),  # first at position 3
+        Read("once", "C" * 10 + ad, phred(30, 22)),  # position 11
+        Read("none", "C" * 22, phred(30, 22)),
+    ]
+    t = tables_from_reads(write_reads, reads, adapters=[Adapter("U", ad)])
+    assert set(t.adapter_pos.iter_rows()) == {("U", 3, 1), ("U", 11, 1)}
+
+
+def test_adapter_names_follow_list(write_reads):
+    reads = [Read("a", "A" * 15, phred(30, 15)), Read("g", "CC" + "G" * 13, phred(30, 15))]
+    t = tables_from_reads(write_reads, reads)
+    assert set(t.adapter_pos.iter_rows()) == {("PolyA", 1, 1), ("PolyG", 3, 1)}
+
+
+def test_dup_key_truncation(write_reads):
+    s50, s51 = "A" * 25 + "C" * 25, "G" * 50 + "T"
+    reads = [
+        Read("a", s50, phred(30, 50)),  # 50bp: kept whole
+        Read("b", s51, phred(30, 51)),  # 51bp: first 50bp
+        Read("c", "G" * 50 + "A" * 30, phred(30, 80)),  # same first 50bp as s51
+    ]
+    t = tables_from_reads(write_reads, reads)
+    assert dict(t.dup_counts.iter_rows()) == {s50: 1, "G" * 50: 2}
+
+
+def test_dup_unique_limit(write_reads):
+    seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "TTTT", "AAAA", "CCCC", "ACGT"]
+    reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
+    t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3))
+    # AAAA, CCCC, GGGG tracked; the limit is reached at read 4; TTTT/ACGT never tracked
+    assert dict(t.dup_counts.iter_rows()) == {"AAAA": 3, "CCCC": 2, "GGGG": 1}
+    assert t.dup_count_at_limit == 4
+    assert t.total_reads == 8
+
+
+def test_dup_limit_not_reached(write_reads):
+    reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AAAA", "AAAA", "CCCC"])]
+    t = tables_from_reads(write_reads, reads)
+    assert t.dup_count_at_limit == 3
+
+
+# ---------------------------------------------------------------- Tables properties
+def test_encoding_property():
+    t = reference_tables([Read("a", "AC", "?5")])
+    assert t.encoding == Encoding("Sanger / Illumina 1.9", 33)
+    t64 = reference_tables([Read("a", "AC", "hB")])
+    assert t64.encoding == Encoding("Illumina 1.5", 64)
+    empty = reference_tables([Read("a", "", "")])
+    assert empty.encoding.offset == 33
+
+
+def test_max_length_property():
+    t = reference_tables([Read("a", "ACGTA", "?????"), Read("b", "AC", "??"), Read("c", "", "")])
+    assert t.max_length == 5
+    assert reference_tables([]).max_length == 0
+
+
+# ---------------------------------------------------------------- merge_tables
+def _split_merge(reads, k, cfg=None):
+    cfg = cfg or Config()
+    a = reference_tables(reads[:k], cfg, filename="x.fastq")
+    nonempty_before = sum(1 for r in reads[:k] if r.qual)
+    b = reference_tables(reads[k:], cfg, filename="x.fastq", start_index=nonempty_before)
+    return merge_tables(a, b, cfg.dup_unique_limit)
+
+
+@pytest.mark.merge
+@pytest.mark.parametrize(
+    "fname",
+    [
+        "sra_tiles.fastq",
+        "uniform_q30.fastq",
+        "mixed_lengths.fastq",
+        "illumina_tiles.fastq",
+        "adapter_tail.fastq",
+        "duplicates.fastq",
+        "phred64.fastq",
+    ],
+)
+@pytest.mark.parametrize("frac", [0.0, 0.3, 0.5, 1.0])
+def test_merge_equals_whole(fname, frac):
+    reads = FILES[fname][0]()
+    k = int(len(reads) * frac)
+    assert_tables_equal(_split_merge(reads, k), reference_tables(reads, filename="x.fastq"))
+
+
+@pytest.mark.merge
+def test_merge_tiles_beyond_10000_reads_exact():
+    reads = _tile_reads(10_050)
+    assert_tables_equal(_split_merge(reads, 6_000), reference_tables(reads, filename="x.fastq"))
+
+
+@pytest.mark.merge
+@pytest.mark.parametrize(
+    ("names_a", "names_b", "disabled"),
+    [
+        (["I:1:F:1:11:1:1"], ["I:1:F:1:12:1:1"], False),
+        (["I:1:F:1:11:1:1"], ["no_tile"], True),  # b disabled -> merged disabled
+        (["no_tile"], ["I:1:F:1:12:1:1"], True),  # a disabled -> merged disabled
+        (["I:1:F:1:11:1:1"], ["H:1:31:5:6"], True),  # different split positions
+        ([], ["I:1:F:1:12:1:1"], False),  # a never sampled a read
+    ],
+)
+def test_merge_tile_state(names_a, names_b, disabled):
+    reads = [Read(n, "A", phred(30, 1)) for n in names_a + names_b]
+    m = _split_merge(reads, len(names_a))
+    assert m.tiles_disabled is disabled
+    assert (m.tile_pos_qual.height == 0) is disabled
+    if not disabled:
+        assert m.tile_split_position == 4
+        assert_tables_equal(m, reference_tables(reads, filename="x.fastq"))
+
+
+@pytest.mark.merge
+def test_merge_dup_exact_below_limit():
+    seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "CCCC"]
+    reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
+    cfg = Config(dup_unique_limit=3)
+    assert_tables_equal(
+        _split_merge(reads, 2, cfg), reference_tables(reads, cfg, filename="x.fastq")
+    )
+
+
+@pytest.mark.merge
+def test_merge_dup_respects_limit():
+    """Beyond the limit the merge is approximate, but it never tracks more than the limit
+    and keeps everything ``a`` tracked."""
+    cfg = Config(dup_unique_limit=3)
+    a = reference_tables([Read("r", s, phred(30, 4)) for s in ["AAAA", "CCCC"]], cfg)
+    b = reference_tables(
+        [Read("r", s, phred(30, 4)) for s in ["GGGG", "TTTT", "AAAA"]], cfg, start_index=2
+    )
+    m = merge_tables(a, b, cfg.dup_unique_limit)
+    counts = dict(m.dup_counts.iter_rows())
+    assert len(counts) == 3
+    assert counts["AAAA"] == 2 and counts["CCCC"] == 1
+    assert m.total_reads == 5
+
+
+@pytest.mark.merge
+def test_merge_does_not_mutate_inputs():
+    reads = FILES["uniform_q30.fastq"][0]()
+    a = reference_tables(reads[:50])
+    b = reference_tables(reads[50:], start_index=50)
+    a_before = a.pos_qual.clone()
+    merge_tables(a, b)
+    assert_frame_equal(a.pos_qual, a_before)
+    assert a.total_reads == 50
+
+
+@pytest.mark.merge
+def test_merge_min_qchar_and_filename():
+    a = reference_tables([Read("a", "A", "I")], filename="first.fq")
+    b = reference_tables([Read("b", "A", "#")], filename="second.fq", start_index=1)
+    m = merge_tables(a, b)
+    assert m.min_qchar == 35
+    assert m.filename == "first.fq"
+    assert isinstance(m.pos_qual, pl.DataFrame)

@@ -14,10 +14,24 @@ COLUMNS = ["GC Content", "Count"]
 def gc_model(read_length: int) -> list[list[tuple[int, float]]]:
     """FastQC's ``GCModel``: how a read with ``g`` G/C bases spreads over % bins.
 
-    Short reads cover a percentage *range* ``[(g-0.5)/L, (g+0.5)/L]`` (clipped to
-    ``[0, 1]``), not a point, and FastQC splits the count over the integer bins in that
-    range. This smooths the jagged histograms short reads would otherwise produce.
-    Replicate ``uk.ac.babraham.FastQC.Modules.GCCalculations.GCModel`` (0.12.1).
+    A read with ``g`` G/C bases out of ``L`` covers a percentage *range*, not a point.
+    This smooths the jagged histograms short reads would otherwise produce::
+
+        def bins(g):
+            lo = min(max(g - 0.5, 0), L)
+            hi = min(max(g + 0.5, 0), L)
+            return range(round_half_up(lo * 100 / L), round_half_up(hi * 100 / L) + 1)
+
+        claiming[p] = number of g in 0..L with p in bins(g)
+        model[g] = [(p, 1 / claiming[p]) for p in bins(g)]
+
+    ``round_half_up(x)`` is Java's ``Math.round`` (``floor(x + 0.5)``), **not** Python's
+    ``round`` (which rounds half to even). The weights for one ``g`` do **not** sum to 1.
+    Checked against FastQC 0.12.1:
+
+    * ``L=10, g=3``: bins 25..35, weight 0.5 at 25 and 35, 1.0 for 26..34 (sum 10)
+    * ``L=7, g=2``: bins 21..36, weight 0.5 at 21 and 36, 1.0 between (sum 15)
+    * ``L=100, g=50``: bins 50 and 51, weight 0.5 each (sum 1)
 
     Parameters
     ----------
@@ -28,7 +42,7 @@ def gc_model(read_length: int) -> list[list[tuple[int, float]]]:
     -------
     model : list of list of tuple of (int, float)
         ``model[g]`` is a list of ``(percent_bin, weight)`` pairs, for each ``g``
-        in ``0..read_length``. ``percent_bin`` is 0-100; the weights for each ``g`` sum to 1.
+        in ``0..read_length``, in ascending ``percent_bin`` order (0-100).
     """
     raise NotImplementedError
 

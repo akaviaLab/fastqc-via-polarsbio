@@ -1,29 +1,33 @@
 # Plan: FastQC-equivalent QC tool built on polars-bio (tests + skeleton)
 
 ## Context
+
 The repo is empty. The goal is a Python tool (`fastqc-pb`) that reads FASTQ and BAM through **polars-bio** and computes all FastQC modules with vectorized polars. It writes FastQC-compatible **`fastqc_data.txt`** (MultiQC can parse it) and a self-contained **HTML report**. The environment is **conda/mamba**.
 
 **Division of work (per the user):** I write the **complete test suite** and a **code skeleton**. The skeleton has modules, dataclasses and function signatures with docstrings, and each body is `raise NotImplementedError`. The user writes the implementation. The tests are the spec, so they start red and turn green as the code lands.
 
 polars-bio facts (v0.38.0) that shape the API:
+
 - `pb.scan_fastq(path)` and `pb.scan_bam(path)` return LazyFrames with `name`, `sequence` and `quality_scores`. Quality is a raw ASCII string. A probe test checks this.
 - `.gz` files decode on 1 partition. BGZF files with a `.gzi` index and plain files decode on many partitions.
 - polars-bio has no QC functions. `.seq.mean_quality(method="arithmetic")` and `.seq.gc_content()` exist.
 
 ## Core design (what the skeleton encodes)
+
 Every module is derived from **mergeable count tables**, built in `aggregate.py`:
 
 | Table | Columns | Feeds |
-|---|---|---|
+| --- | --- | --- |
 | `read_hist` | length, gc_count, n_count, mean_q → count | basic stats, per-seq quality, per-seq GC, length dist |
 | `pos_qual` | position, phred → count | per-base quality, encoding |
 | `pos_base` | position, base → count | per-base content, N content |
 | `tile_pos_qual` | tile, position → sum_q, n | per-tile |
 | `adapter_pos` | adapter, position → count | adapter content |
-| `dup_counts` | first 100k unique seqs (truncated to 50bp when the read is longer than 75bp) → count, plus total reads | duplication, overrepresented |
+| `dup_counts` | first 100k unique seqs (truncated to 50bp when the read is longer than 50bp; FastQC 0.12.1 rule) → count, plus total reads | duplication, overrepresented |
 
 ## Skeleton (files I create; bodies are `NotImplementedError`)
-```
+
+```text
 environment.yml        python=3.12, polars-bio>=0.38, polars, jinja2, matplotlib, pytest, pytest-cov;
                        bioconda: fastqc, multiqc (test oracle only)
 pyproject.toml         package `fastqc_pb`, console script `fastqc-pb = fastqc_pb.cli:main`, pytest markers
@@ -63,6 +67,7 @@ scripts/
 ```
 
 ## Test data
+
 1. **Synthetic fixtures** (`tests/conftest.py` builds them in `tmp_path` from a small `make_fastq(records)` helper). Each has hand-computable answers:
    uniform_q40 · mixed_lengths (includes a length-0 read) · n_heavy · phred64 · illumina_tiles (one bad tile) · adapter_tail (Illumina adapter at known positions) · duplicates (known multiplicities) · overrepresented (one seq at 2%) · gc_skewed · long_reads_200bp (triggers grouping) · gzip and BGZF copies.
 2. **nf-core/modules `fastqc` test inputs** (realistic SARS-CoV-2 Illumina data), from
@@ -73,7 +78,8 @@ scripts/
 3. **Golden FastQC outputs**: `tests/golden/<name>/fastqc_data.txt`, produced by `scripts/make_golden.py` with bioconda FastQC (version pinned in environment.yml) and **committed**, so tests don't need Java. Goldens cover the nf-core files and the synthetic files above that are written to `tests/data/synthetic/` and committed.
 
 ## Tests I write (complete, all red until implemented)
-```
+
+```text
 tests/helpers/fastqc_parser.py   parse_fastqc_data(text) -> {module: ParsedModule(status, columns, rows, extras)}
                                  compare_modules(ours, golden, tol) -> list[str] diffs   (test utility, implemented)
 tests/test_probe_polars_bio.py   scan_fastq/scan_bam schema: name/sequence/quality_scores are Utf8; gz+bgz readable
@@ -100,20 +106,24 @@ tests/test_nfcore.py             mirrors the nf-core cases: single-end, paired-e
 tests/test_multiqc.py            (marker `multiqc`, skipped if not installed) multiqc on the output dir finds every
                                  FastQC module for every sample
 ```
+
 Markers in pyproject: `nfcore`, `multiqc`, `slow`. `pytest -m "not slow"` gives a fast loop.
 
 ## Steps for this session
+
 1. Create environment.yml, pyproject.toml, .gitignore and the package skeleton (signatures, docstrings, `NotImplementedError`). Data files and the two scripts get full content.
 2. Write `tests/helpers` and all test files listed above.
 3. If conda is available locally, create the env, run `fetch_nfcore_data.py` and `make_golden.py`, and commit goldens and synthetic inputs. Otherwise I leave instructions and you run the two scripts.
 4. Run `pytest` to confirm that collection succeeds (no import or syntax errors) and that the tests fail with `NotImplementedError` rather than errors in the test code. The probe tests should already pass.
 
 ## Verification
+
 - `mamba env create -f environment.yml && mamba activate fastqc-pb && pip install -e .`
 - `pytest --collect-only` must be clean. `pytest` should show the expected NotImplementedError failures, and the probe and parser-helper tests should pass.
 - Once you implement: `pytest` all green, `fastqc-pb tests/data/nfcore/test_1.fastq.gz -o out/ && multiqc out/`, and open `out/test_1_fastqc.html` next to FastQC's report.
 
 ## Status / notes (2026-12-01)
+
 - Plan approved.
 - **Step 1 done.** Env `fastqc-pb` is at `~/miniforge3/envs/fastqc-pb`: python 3.12, polars 2.1.0, polars-bio 0.38.0 (pip; conda tops out at 0.36.2), FastQC 0.12.1, MultiQC 1.35, htslib/samtools, pysam. The package is installed editable. `.vscode/settings.json` points at that interpreter. Skeleton, data files and both scripts are written. nf-core data is fetched and the 6 nf-core goldens are in `tests/golden/`.
 - Findings checked against FastQC 0.12.1 (javap plus runs on toy inputs). The docstrings encode all of them:
@@ -125,5 +135,17 @@ Markers in pyproject: `nfcore`, `multiqc`, `slow`. `pytest -m "not slow"` gives 
   - Quality tables store raw ASCII codes; the encoding is applied at module time, which keeps `merge_tables` exact.
 - **polars-bio 0.38 ships `pb.fastqc()`**: FASTQ only, 12 modules as LazyFrames, no grouping or text/HTML output. Decision: keep our own engine and use `pb.fastqc` as a **second test oracle** where the modules overlap (add this in step 2).
 - Limits and adapter list are identical to FastQC's `Configuration/` files. The adapter list is the 0.12.1 one, without SOLiD.
-- Next: step 2 (tests/helpers + all tests, including a deterministic synthetic-fixture generator that writes `tests/data/synthetic/`), then generate the synthetic goldens with `scripts/make_golden.py`.
+- **Step 2 done** (steps 3 and 4 too: the env, nf-core data and all goldens exist). 657 tests: 15 pass now (polars-bio probe and test helpers); every other test fails with `NotImplementedError`. Fast loop: `pytest -m "not slow and not merge"`.
+  - Helpers (`tests/helpers/`): FASTQ/BAM I/O, a pure-Python **reference `Tables` builder** (module tests use it, so they don't depend on `compute_tables`; `test_aggregate.py` compares `compute_tables` against it), the fixture definitions (`synthetic.py`, written by `scripts/make_synthetic.py`), and a `fastqc_data.txt` parser/comparator with tolerances.
+  - 14 synthetic fixtures plus 6 nf-core inputs, each with a FastQC golden. `test_modules_golden.py` checks every module on every synthetic fixture; `test_parity_golden.py` checks the whole pipeline.
+  - `test_pb_oracle.py` compares against `pb.fastqc` only where it agrees with FastQC. All of its disagreements are in `docs/pb_fastqc_vs_fastqc.md`.
+- Spec corrections found during step 2 (checked against FastQC; docstrings updated):
+  - Percentiles are NaN when a position has ≤ 100 bases. The mean needs ≥ 1 base.
+  - BAM: **all** records are kept (secondary and supplementary too); reverse-strand reads are revcomped.
+  - Duplicate/overrepresented key: first 50bp when the read is **longer than 50bp** (not 75).
+  - Total Bases is truncated, not rounded. Length-distribution binning, the GC model (weights don't sum to 1) and the empty-overrepresented rendering are spelled out.
+  - Adapter Content with every read shorter than the adapters: no rows and status `warn`.
+  - Fixtures must contain a quality character below 64; otherwise FastQC picks Illumina 1.3/1.5.
+  - **Tiles**: taken from the full header (name + description, so `READ_COLUMNS` now includes `description`) and parsed as int. The split position is fixed by the first sampled read; any unparseable sampled read disables the module. Empty-quality reads are skipped before the sampling index. A bin's tile value averages that tile's per-position means and is 0.0 where the tile has no data. `Tables` gained `tile_split_position` and `tiles_disabled`.
+- Next: implementation (the user). A sensible order: `limits`/`adapters`/`grouping` → `reader` → `aggregate.compute_tables` → modules → `report/*` → `pipeline`/`cli`. `merge_tables` can wait.
 - Native Windows doesn't work as the environment: bioconda has no win-64 builds, so `fastqc` and `multiqc` can't be installed there, and the machine has no conda, Java or Python. Work continues in **WSL** (Linux), where `mamba env create -f environment.yml` should work.
