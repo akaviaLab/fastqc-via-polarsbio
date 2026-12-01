@@ -18,8 +18,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
     over the bin (``sum_qchar / n - offset``). Then, per bin, subtract the average of those
     tile means.
 
-    Returns:
-        result: ``None`` when ``tables.tile_pos_qual`` is empty (FastQC omits the module).
+    Returns
+    -------
+    result : ModuleResult or None
+        ``None`` when ``tables.tile_pos_qual`` is empty (FastQC omits the module).
         Otherwise ``name=NAME``, ``columns=COLUMNS``; ``Mean`` is the deviation (negative =
         worse than average). Rows are sorted by tile (numerically when every tile is an
         integer), then by bin. ``Tile`` is a string, ``Base`` a group label, ``Mean`` a float.

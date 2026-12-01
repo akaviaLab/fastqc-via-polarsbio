@@ -26,8 +26,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     percentiles 50/25/75/10/90 from ``_common.phred_percentile``. A bin's value is the
     plain average of its positions' values (FastQC does this, not a pooled percentile).
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. One row per bin from
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. One row per bin from
         ``base_groups(max_length, cfg.nogroup)``; ``Base`` is ``group_label(start, end)``,
         the other columns are floats.
 

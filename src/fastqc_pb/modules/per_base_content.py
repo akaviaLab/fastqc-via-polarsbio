@@ -18,8 +18,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     over its positions. Each percentage is ``base / (G+A+T+C) * 100`` (N excluded); a bin
     with no ACGT gives 0.0 for all four.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. One row per bin; ``Base`` is a group
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. One row per bin; ``Base`` is a group
         label, ``G``/``A``/``T``/``C`` are floats.
 
         ``status`` uses the largest ``|G - C|`` or ``|A - T|`` over all bins. ``"fail"``

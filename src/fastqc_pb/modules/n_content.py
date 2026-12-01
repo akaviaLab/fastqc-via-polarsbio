@@ -17,8 +17,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     For each bin (``base_groups(max_length, cfg.nogroup)``): ``N / (A+C+G+T+N) * 100``,
     with counts summed over the bin's positions.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. One row per bin; ``Base`` is a group
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. One row per bin; ``Base`` is a group
         label, ``N-Count`` a float (a percentage, despite the name).
 
         ``status``: ``"fail"`` if any bin is > ``n_content.error``; ``"warn"`` if >

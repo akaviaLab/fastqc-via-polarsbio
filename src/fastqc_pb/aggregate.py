@@ -46,30 +46,41 @@ DUP_COUNTS_SCHEMA = {"seq": pl.String, "count": pl.UInt64}
 class Tables:
     """All per-file aggregates.
 
-    Attributes:
-        read_hist: Per-read histogram, see :data:`READ_HIST_SCHEMA`. One row per distinct
-            ``(length, gc_count, n_count, mean_qchar)``. Feeds Basic Statistics,
-            Per sequence quality, Per sequence GC content and Sequence Length Distribution.
-        pos_qual: ``(position, qchar) -> count``. Feeds Per base sequence quality and encoding.
-        pos_base: ``(position, base) -> count`` with ``base`` in ``A C G T N`` (uppercase;
-            lowercase input is uppercased; other characters are not counted).
-            Feeds Per base sequence content, Per base N content and %GC.
-        tile_pos_qual: ``(tile, position) -> sum_qchar, n``. Empty when the read names carry
-            no Illumina tile. Sampling follows FastQC and uses each read's **global** 1-based
-            index in the file (``start_index`` + its 1-based index within the chunk): every read
-            with global index <= 10,000 is counted, and after that only reads whose global
-            index is divisible by 10.
-        adapter_pos: ``(adapter, first_pos) -> count``. A read is counted once per adapter,
-            at the first (leftmost) exact occurrence. Modules turn this into cumulative %.
-        dup_counts: ``seq -> count`` for duplication/overrepresented. ``seq`` is the read
-            truncated to 50bp if the read is longer than 75bp, else the whole read.
-            Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
-            tracked; occurrences of tracked values keep being counted after the limit.
-        dup_count_at_limit: Number of reads processed when the limit was reached
-            (``total_reads`` if it never was). FastQC calls this ``countAtUniqueLimit``.
-        total_reads: Number of reads.
-        min_qchar: Lowest ASCII quality code in the file (``None`` if no qualities).
-        filename: File name (no directory) as shown in Basic Statistics.
+    Attributes
+    ----------
+    read_hist : polars.DataFrame
+        Per-read histogram, see :data:`READ_HIST_SCHEMA`. One row per distinct
+        ``(length, gc_count, n_count, mean_qchar)``. Feeds Basic Statistics,
+        Per sequence quality, Per sequence GC content and Sequence Length Distribution.
+    pos_qual : polars.DataFrame
+        ``(position, qchar) -> count``. Feeds Per base sequence quality and encoding.
+    pos_base : polars.DataFrame
+        ``(position, base) -> count`` with ``base`` in ``A C G T N`` (uppercase;
+        lowercase input is uppercased; other characters are not counted).
+        Feeds Per base sequence content, Per base N content and %GC.
+    tile_pos_qual : polars.DataFrame
+        ``(tile, position) -> sum_qchar, n``. Empty when the read names carry
+        no Illumina tile. Sampling follows FastQC and uses each read's **global** 1-based
+        index in the file (``start_index`` + its 1-based index within the chunk): every read
+        with global index <= 10,000 is counted, and after that only reads whose global
+        index is divisible by 10.
+    adapter_pos : polars.DataFrame
+        ``(adapter, first_pos) -> count``. A read is counted once per adapter,
+        at the first (leftmost) exact occurrence. Modules turn this into cumulative %.
+    dup_counts : polars.DataFrame
+        ``seq -> count`` for duplication/overrepresented. ``seq`` is the read
+        truncated to 50bp if the read is longer than 75bp, else the whole read.
+        Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
+        tracked; occurrences of tracked values keep being counted after the limit.
+    dup_count_at_limit : int
+        Number of reads processed when the limit was reached
+        (``total_reads`` if it never was). FastQC calls this ``countAtUniqueLimit``.
+    total_reads : int
+        Number of reads.
+    min_qchar : int or None
+        Lowest ASCII quality code in the file (``None`` if no qualities).
+    filename : str
+        File name (no directory) as shown in Basic Statistics.
     """
 
     read_hist: pl.DataFrame
@@ -87,8 +98,10 @@ class Tables:
     def encoding(self) -> Encoding:
         """The file's quality encoding.
 
-        Returns:
-            encoding: ``detect_encoding(min_qchar)``, or Sanger (offset 33) when ``min_qchar``
+        Returns
+        -------
+        encoding : Encoding
+            ``detect_encoding(min_qchar)``, or Sanger (offset 33) when ``min_qchar``
             is ``None`` (no qualities).
         """
         raise NotImplementedError
@@ -97,8 +110,10 @@ class Tables:
     def max_length(self) -> int:
         """The longest read.
 
-        Returns:
-            max_length: Longest read length in ``read_hist`` (0 if there are no reads).
+        Returns
+        -------
+        max_length : int
+            Longest read length in ``read_hist`` (0 if there are no reads).
         """
         raise NotImplementedError
 
@@ -112,11 +127,15 @@ def extract_tile(name: str) -> str | None:
     * 5 or 6 fields (older: ``inst:lane:tile:x:y``) -> field 2
     * otherwise -> ``None``
 
-    Args:
-        name: Read name as in the ``name`` column (no leading ``@``).
+    Parameters
+    ----------
+    name : str
+        Read name as in the ``name`` column (no leading ``@``).
 
-    Returns:
-        tile: The tile field as a string, or ``None`` if the name has no tile.
+    Returns
+    -------
+    tile : str or None
+        The tile field as a string, or ``None`` if the name has no tile.
     """
     raise NotImplementedError
 
@@ -134,17 +153,25 @@ def compute_tables(
     over reads, except where FastQC's order-dependent rules make that impossible
     (the dup-limit cut-off and tile sampling need a row index).
 
-    Args:
-        lf: Reads from ``reader.scan_reads``.
-        cfg: Run options; ``cfg.dup_unique_limit`` caps ``dup_counts``.
-        adapters: Adapters to search for (``adapter_pos`` uses their ``name``).
-        filename: Stored in ``Tables.filename`` (file name without directory).
-        start_index: Number of reads in the file before this chunk (0 for a whole file
-            or the first chunk). Used only for tile sampling, so the tiles of separately
-            computed chunks merge exactly.
+    Parameters
+    ----------
+    lf : polars.LazyFrame
+        Reads from ``reader.scan_reads``.
+    cfg : Config
+        Run options; ``cfg.dup_unique_limit`` caps ``dup_counts``.
+    adapters : list of Adapter
+        Adapters to search for (``adapter_pos`` uses their ``name``).
+    filename : str
+        Stored in ``Tables.filename`` (file name without directory).
+    start_index : int, default 0
+        Number of reads in the file before this chunk (0 for a whole file
+        or the first chunk). Used only for tile sampling, so the tiles of separately
+        computed chunks merge exactly.
 
-    Returns:
-        tables: The aggregates for these reads.
+    Returns
+    -------
+    tables : Tables
+        The aggregates for these reads.
     """
     raise NotImplementedError
 
@@ -163,12 +190,18 @@ def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Table
     Beyond that, it approximates: keys of ``b`` not already in ``a`` are added until the
     limit is reached.
 
-    Args:
-        a: Tables of the earlier chunk.
-        b: Tables of the later chunk.
-        dup_unique_limit: Same value as ``cfg.dup_unique_limit`` used for both chunks.
+    Parameters
+    ----------
+    a : Tables
+        Tables of the earlier chunk.
+    b : Tables
+        Tables of the later chunk.
+    dup_unique_limit : int, default 100_000
+        Same value as ``cfg.dup_unique_limit`` used for both chunks.
 
-    Returns:
-        merged: New tables; ``a`` and ``b`` are not modified.
+    Returns
+    -------
+    merged : Tables
+        New tables; ``a`` and ``b`` are not modified.
     """
     raise NotImplementedError

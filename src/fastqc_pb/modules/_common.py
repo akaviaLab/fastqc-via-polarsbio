@@ -11,13 +11,19 @@ def grade_high_is_bad(value: float, warn: float, error: float) -> Status:
     Strict comparisons, as FastQC uses for N content, adapter content, per base
     sequence content, per sequence GC, overrepresented sequences and per tile quality.
 
-    Args:
-        value: The module's summary value (e.g. the worst bin).
-        warn: Warn threshold from the limits.
-        error: Error threshold from the limits.
+    Parameters
+    ----------
+    value : float
+        The module's summary value (e.g. the worst bin).
+    warn : float
+        Warn threshold from the limits.
+    error : float
+        Error threshold from the limits.
 
-    Returns:
-        status: ``"fail"`` if ``value > error``, ``"warn"`` if ``value > warn``, else ``"pass"``.
+    Returns
+    -------
+    status : {"pass", "warn", "fail"}
+        ``"fail"`` if ``value > error``, ``"warn"`` if ``value > warn``, else ``"pass"``.
     """
     raise NotImplementedError
 
@@ -28,13 +34,19 @@ def grade_low_is_bad(value: float, warn: float, error: float) -> Status:
     Strict comparisons, as FastQC uses for duplication and per base quality.
     (Per sequence quality uses ``<=``; that module handles it itself.)
 
-    Args:
-        value: The module's summary value (e.g. the worst bin).
-        warn: Warn threshold from the limits.
-        error: Error threshold from the limits.
+    Parameters
+    ----------
+    value : float
+        The module's summary value (e.g. the worst bin).
+    warn : float
+        Warn threshold from the limits.
+    error : float
+        Error threshold from the limits.
 
-    Returns:
-        status: ``"fail"`` if ``value < error``, ``"warn"`` if ``value < warn``, else ``"pass"``.
+    Returns
+    -------
+    status : {"pass", "warn", "fail"}
+        ``"fail"`` if ``value < error``, ``"warn"`` if ``value < warn``, else ``"pass"``.
     """
     raise NotImplementedError
 
@@ -48,14 +60,21 @@ def phred_percentile(counts: dict[int, int], percentile: int) -> int:
 
     Example: scores {0: 1, 40: 1}, percentile 50 -> threshold 1 -> returns 0.
 
-    Args:
-        counts: Phred score -> number of bases at this position. Must not be empty.
-        percentile: 0-100.
+    Parameters
+    ----------
+    counts : dict of {int: int}
+        Phred score -> number of bases at this position. Must not be empty.
+    percentile : int
+        0-100.
 
-    Returns:
-        score: The Phred score at that percentile.
+    Returns
+    -------
+    score : int
+        The Phred score at that percentile.
 
-    Raises:
-        ValueError: ``counts`` is empty.
+    Raises
+    ------
+    ValueError
+        ``counts`` is empty.
     """
     raise NotImplementedError

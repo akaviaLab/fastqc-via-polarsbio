@@ -14,8 +14,10 @@ COLUMNS = ["Length", "Count"]
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     """Sequence Length Distribution: histogram of read lengths.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. When every read has the same length,
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. When every read has the same length,
         a single row, e.g. ``"150"`` -> ``3.0``. Otherwise FastQC bins lengths between
         min and max into labels like ``"35-39"``, including empty bins. Match FastQC 0.12.1
         (``SequenceLengthDistribution``); the parity goldens check it. ``Length`` is a

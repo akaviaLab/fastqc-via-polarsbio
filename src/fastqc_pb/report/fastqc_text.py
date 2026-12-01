@@ -16,11 +16,15 @@ def format_value(v: object) -> str:
       writes ``1e-05``, and Java switches to exponent form below 1e-3 and at or above 1e7.
     * ``int`` -> ``str(v)``; ``str`` unchanged.
 
-    Args:
-        v: A table cell.
+    Parameters
+    ----------
+    v : object
+        A table cell.
 
-    Returns:
-        text: The cell as FastQC would print it.
+    Returns
+    -------
+    text : str
+        The cell as FastQC would print it.
     """
     raise NotImplementedError
 
@@ -41,12 +45,17 @@ def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT
     ``extra`` item, then ``#`` + tab-joined columns, then the rows (tab-joined,
     via :func:`format_value`), then ``>>END_MODULE``.
 
-    Args:
-        results: Module results in output order.
-        version: Written after ``##FastQC``.
+    Parameters
+    ----------
+    results : list of ModuleResult
+        Module results in output order.
+    version : str, default FASTQC_COMPAT_VERSION
+        Written after ``##FastQC``.
 
-    Returns:
-        text: The whole file. Every line ends with ``\\n``, including the last.
+    Returns
+    -------
+    text : str
+        The whole file. Every line ends with ``\\n``, including the last.
     """
     raise NotImplementedError
 
@@ -54,12 +63,17 @@ def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT
 def render_summary(results: list[ModuleResult], filename: str) -> str:
     """Render ``summary.txt``.
 
-    Args:
-        results: Module results in output order.
-        filename: Input file name, written as the third column.
+    Parameters
+    ----------
+    results : list of ModuleResult
+        Module results in output order.
+    filename : str
+        Input file name, written as the third column.
 
-    Returns:
-        text: One ``{STATUS}\\t{module name}\\t{filename}`` line per module, where STATUS is
+    Returns
+    -------
+    text : str
+        One ``{STATUS}\\t{module name}\\t{filename}`` line per module, where STATUS is
         upper-case PASS/WARN/FAIL. Every line ends with ``\\n``.
     """
     raise NotImplementedError

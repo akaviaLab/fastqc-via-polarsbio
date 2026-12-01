@@ -14,8 +14,10 @@ def build_parser() -> argparse.ArgumentParser:
     ``-o/--outdir`` defaults to each input's own directory (as FastQC does).
     ``-f/--format`` defaults to auto-detect.
 
-    Returns:
-        parser: The configured parser.
+    Returns
+    -------
+    parser : argparse.ArgumentParser
+        The configured parser.
     """
     raise NotImplementedError
 
@@ -27,11 +29,15 @@ def main(argv: list[str] | None = None) -> int:
     stderr; the other files are still processed. An explicit ``-o`` directory that
     does not exist is an error (as in FastQC).
 
-    Args:
-        argv: Arguments without the program name; ``None`` means ``sys.argv[1:]``.
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments without the program name; ``None`` means ``sys.argv[1:]``.
 
-    Returns:
-        exit_code: 0 if every file was processed; 1 if any file failed or ``-o`` does not
+    Returns
+    -------
+    exit_code : int
+        0 if every file was processed; 1 if any file failed or ``-o`` does not
         exist; 2 for a usage error (argparse's default, raised as ``SystemExit(2)``).
     """
     raise NotImplementedError

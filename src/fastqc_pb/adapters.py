@@ -15,7 +15,15 @@ DEFAULT_CONTAMINANTS_FILE = files("fastqc_pb") / "data" / "contaminants.tsv"
 
 @dataclass(frozen=True)
 class Adapter:
-    """A named sequence (used for both adapters and contaminants)."""
+    """A named sequence (used for both adapters and contaminants).
+
+    Attributes
+    ----------
+    name : str
+        Display name, e.g. ``"Illumina Universal Adapter"`` (an Adapter Content column).
+    seq : str
+        The sequence, uppercase.
+    """
 
     name: str
     seq: str
@@ -31,14 +39,20 @@ def parse_named_sequences(text: str) -> list[Adapter]:
     * Names are stripped; sequences are stripped and uppercased.
     * Order is preserved (it determines column order in Adapter Content).
 
-    Args:
-        text: Contents of an adapter or contaminant file.
+    Parameters
+    ----------
+    text : str
+        Contents of an adapter or contaminant file.
 
-    Returns:
-        sequences: One :class:`Adapter` per data line, in file order.
+    Returns
+    -------
+    sequences : list of Adapter
+        One :class:`Adapter` per data line, in file order.
 
-    Raises:
-        ValueError: A non-comment line has fewer than two fields.
+    Raises
+    ------
+    ValueError
+        A non-comment line has fewer than two fields.
     """
     raise NotImplementedError
 
@@ -46,12 +60,16 @@ def parse_named_sequences(text: str) -> list[Adapter]:
 def load_adapters(path: str | Path | None = None) -> list[Adapter]:
     """Load the adapters searched by Adapter Content.
 
-    Args:
-        path: A user file (FastQC ``--adapters``), or ``None`` for the bundled
-            ``data/adapters.tsv``.
+    Parameters
+    ----------
+    path : str or Path, optional
+        A user file (FastQC ``--adapters``), or ``None`` for the bundled
+        ``data/adapters.tsv``.
 
-    Returns:
-        adapters: The adapters, in file order.
+    Returns
+    -------
+    adapters : list of Adapter
+        The adapters, in file order.
     """
     raise NotImplementedError
 
@@ -59,11 +77,15 @@ def load_adapters(path: str | Path | None = None) -> list[Adapter]:
 def load_contaminants(path: str | Path | None = None) -> list[Adapter]:
     """Load the contaminants used for Overrepresented sequences' "Possible Source".
 
-    Args:
-        path: A user file (FastQC ``--contaminants``), or ``None`` for the bundled
-            ``data/contaminants.tsv``.
+    Parameters
+    ----------
+    path : str or Path, optional
+        A user file (FastQC ``--contaminants``), or ``None`` for the bundled
+        ``data/contaminants.tsv``.
 
-    Returns:
-        contaminants: The contaminants, in file order.
+    Returns
+    -------
+    contaminants : list of Adapter
+        The contaminants, in file order.
     """
     raise NotImplementedError

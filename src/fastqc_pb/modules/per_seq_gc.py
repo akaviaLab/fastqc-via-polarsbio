@@ -19,11 +19,15 @@ def gc_model(read_length: int) -> list[list[tuple[int, float]]]:
     range. This smooths the jagged histograms short reads would otherwise produce.
     Replicate ``uk.ac.babraham.FastQC.Modules.GCCalculations.GCModel`` (0.12.1).
 
-    Args:
-        read_length: Read length ``L`` (> 0).
+    Parameters
+    ----------
+    read_length : int
+        Read length ``L`` (> 0).
 
-    Returns:
-        model: ``model[g]`` is a list of ``(percent_bin, weight)`` pairs, for each ``g``
+    Returns
+    -------
+    model : list of list of tuple of (int, float)
+        ``model[g]`` is a list of ``(percent_bin, weight)`` pairs, for each ``g``
         in ``0..read_length``. ``percent_bin`` is 0-100; the weights for each ``g`` sum to 1.
     """
     raise NotImplementedError
@@ -37,8 +41,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     (FastQC trims reads >1000bp to a multiple of 1000 first. That is not replicated,
     because ``read_hist`` has whole-read GC; the goldens' tolerance absorbs it.)
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. 101 rows: ``GC Content`` 0..100 (int),
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. 101 rows: ``GC Content`` 0..100 (int),
         ``Count`` float.
 
         ``status``: fit a normal distribution to the histogram. Its mean is the mode bin,

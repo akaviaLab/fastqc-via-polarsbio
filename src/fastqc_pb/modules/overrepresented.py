@@ -20,12 +20,17 @@ def find_contaminant(seq: str, contaminants: list[Adapter]) -> str:
     overlap of >= 20bp with at most 1 mismatch. The best hit is the longest overlap,
     then the fewest mismatches, then the first in list order.
 
-    Args:
-        seq: The overrepresented sequence.
-        contaminants: From ``load_contaminants``.
+    Parameters
+    ----------
+    seq : str
+        The overrepresented sequence.
+    contaminants : list of Adapter
+        From ``load_contaminants``.
 
-    Returns:
-        source: ``"<name> (<pct>% over <len>bp)"`` for the best hit (``pct`` is the integer
+    Returns
+    -------
+    source : str
+        ``"<name> (<pct>% over <len>bp)"`` for the best hit (``pct`` is the integer
         identity percentage), or ``"No Hit"``.
     """
     raise NotImplementedError
@@ -37,8 +42,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Keep the sequences in ``dup_counts`` with
     ``count / total_reads * 100 > overrepresented.warn``.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. Rows sorted by count descending (ties:
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. Rows sorted by count descending (ties:
         sequence ascending). ``Count`` is an int, ``Percentage`` a float, and
         ``Possible Source`` comes from :func:`find_contaminant` with
         ``load_contaminants(cfg.contaminants_path)``. The table may be empty; the module

@@ -10,9 +10,21 @@ from fastqc_pb.types import ModuleResult
 
 @dataclass(frozen=True)
 class OutputPaths:
-    html: Path  # {outdir}/{stem}_fastqc.html
-    zip: Path  # {outdir}/{stem}_fastqc.zip
-    data_dir: str  # name of the folder inside the zip: "{stem}_fastqc"
+    """Where :func:`write_outputs` put its files.
+
+    Attributes
+    ----------
+    html : Path
+        ``{outdir}/{stem}_fastqc.html``.
+    zip : Path
+        ``{outdir}/{stem}_fastqc.zip``.
+    data_dir : str
+        Name of the folder inside the zip: ``"{stem}_fastqc"``.
+    """
+
+    html: Path
+    zip: Path
+    data_dir: str
 
 
 def output_stem(path: str | Path) -> str:
@@ -26,11 +38,15 @@ def output_stem(path: str | Path) -> str:
     ``w.gz.fastq`` -> ``w.gz`` (``.gz`` was checked before ``.fastq`` was removed),
     ``z.fastq.bgz`` -> ``z.fastq.bgz`` (FastQC itself can't read .bgz; we can).
 
-    Args:
-        path: Input file.
+    Parameters
+    ----------
+    path : str or Path
+        Input file.
 
-    Returns:
-        stem: The base name, e.g. ``"x"`` (outputs are ``{stem}_fastqc.html`` / ``.zip``).
+    Returns
+    -------
+    stem : str
+        The base name, e.g. ``"x"`` (outputs are ``{stem}_fastqc.html`` / ``.zip``).
     """
     raise NotImplementedError
 
@@ -43,13 +59,20 @@ def write_outputs(
     The zip contains, under a folder ``{stem}_fastqc/``: ``fastqc_data.txt``,
     ``summary.txt`` and ``fastqc_report.html``. Existing outputs are overwritten.
 
-    Args:
-        results: Module results in output order.
-        path: The input file; its name gives the stem and the ``summary.txt`` filename.
-        outdir: Output directory (created if needed).
-        version: Written after ``##FastQC``; ``None`` means ``FASTQC_COMPAT_VERSION``.
+    Parameters
+    ----------
+    results : list of ModuleResult
+        Module results in output order.
+    path : str or Path
+        The input file; its name gives the stem and the ``summary.txt`` filename.
+    outdir : str or Path
+        Output directory (created if needed).
+    version : str, optional
+        Written after ``##FastQC``; ``None`` means ``FASTQC_COMPAT_VERSION``.
 
-    Returns:
-        paths: Where the HTML and zip were written, and the folder name inside the zip.
+    Returns
+    -------
+    paths : OutputPaths
+        Where the HTML and zip were written, and the folder name inside the zip.
     """
     raise NotImplementedError

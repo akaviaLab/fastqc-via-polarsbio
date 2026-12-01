@@ -48,14 +48,21 @@ def corrected_count(
                 break
         return n_observed / (1 - p_not)
 
-    Args:
-        count_at_limit: ``Tables.dup_count_at_limit``.
-        total_count: ``Tables.total_reads``.
-        dup_level: The duplication level ``d`` (copies per sequence).
-        n_observed: How many tracked distinct sequences occur exactly ``d`` times.
+    Parameters
+    ----------
+    count_at_limit : int
+        ``Tables.dup_count_at_limit``.
+    total_count : int
+        ``Tables.total_reads``.
+    dup_level : int
+        The duplication level ``d`` (copies per sequence).
+    n_observed : int
+        How many tracked distinct sequences occur exactly ``d`` times.
 
-    Returns:
-        corrected: Estimated true number of distinct sequences with ``d`` copies
+    Returns
+    -------
+    corrected : float
+        Estimated true number of distinct sequences with ``d`` copies
         (``>= n_observed``).
     """
     raise NotImplementedError
@@ -64,11 +71,15 @@ def corrected_count(
 def level_slot(dup_level: int) -> int:
     """Map a duplication level to its row in :data:`LEVEL_LABELS`.
 
-    Args:
-        dup_level: Copies per sequence (>= 1).
+    Parameters
+    ----------
+    dup_level : int
+        Copies per sequence (>= 1).
 
-    Returns:
-        slot: 1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10, 100-499 -> 11, 500-999 -> 12,
+    Returns
+    -------
+    slot : int
+        1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10, 100-499 -> 11, 500-999 -> 12,
         1000-4999 -> 13, 5000-9999 -> 14, >= 10000 -> 15.
     """
     raise NotImplementedError
@@ -82,8 +93,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
        ``dedup_total += c``, ``raw_total += c * d``, and ``total_pct[level_slot(d)] += c * d``.
     3. ``Percentage of total`` = ``total_pct / raw_total * 100``.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. 16 rows, one per :data:`LEVEL_LABELS`
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. 16 rows, one per :data:`LEVEL_LABELS`
         entry (all slots, including zeros); ``Percentage of total`` is a float.
         ``extra["Total Deduplicated Percentage"] = dedup_total / raw_total * 100``.
 

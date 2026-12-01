@@ -4,14 +4,18 @@ Every module file defines ``NAME`` (the FastQC module name), usually ``COLUMNS``
 
     compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None
 
-with the same arguments everywhere (so they are documented only here):
+with the same parameters everywhere (so they are documented only here):
 
-Args:
-    tables: Aggregates from ``aggregate.compute_tables``.
-    cfg: Run options (``cfg.nogroup`` for binning, adapter/contaminant paths, ...).
-    limits: Thresholds from ``limits.load_limits``; each module reads its own keys.
+Parameters
+----------
+tables : Tables
+    Aggregates from ``aggregate.compute_tables``.
+cfg : Config
+    Run options (``cfg.nogroup`` for binning, adapter/contaminant paths, ...).
+limits : Limits
+    Thresholds from ``limits.load_limits``; each module reads its own keys.
 
-Each module's ``Returns:`` section describes its ``result`` (table rows and dtypes) and
+Each module's ``Returns`` section describes its ``result`` (table rows and dtypes) and
 how its ``status`` is decided. ``None`` means the module is not applicable and is
 left out of the report (only Per tile sequence quality does this).
 """
@@ -63,12 +67,18 @@ def run_all(tables: Tables, cfg: Config, limits: Limits) -> list[ModuleResult]:
 
     Skip modules that are ignored in ``limits`` or whose ``compute`` returns ``None``.
 
-    Args:
-        tables: Aggregates from ``compute_tables``.
-        cfg: Run options.
-        limits: Thresholds from ``load_limits``.
+    Parameters
+    ----------
+    tables : Tables
+        Aggregates from ``compute_tables``.
+    cfg : Config
+        Run options.
+    limits : Limits
+        Thresholds from ``load_limits``.
 
-    Returns:
-        results: The reported modules' results, in FastQC order.
+    Returns
+    -------
+    results : list of ModuleResult
+        The reported modules' results, in FastQC order.
     """
     raise NotImplementedError

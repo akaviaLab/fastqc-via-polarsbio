@@ -17,10 +17,13 @@ READ_COLUMNS = ("name", "sequence", "quality_scores")
 class Encoding:
     """A quality encoding as FastQC reports it.
 
-    Attributes:
-        name: The exact string FastQC prints for ``Encoding`` in Basic Statistics,
-            e.g. ``"Sanger / Illumina 1.9"`` or ``"Illumina 1.5"``.
-        offset: ASCII offset to subtract to get Phred scores (33 or 64).
+    Attributes
+    ----------
+    name : str
+        The exact string FastQC prints for ``Encoding`` in Basic Statistics,
+        e.g. ``"Sanger / Illumina 1.9"`` or ``"Illumina 1.5"``.
+    offset : int
+        ASCII offset to subtract to get Phred scores (33 or 64).
     """
 
     name: str
@@ -30,15 +33,21 @@ class Encoding:
 def detect_format(path: str | Path) -> Format:
     """Guess the input format from the file name.
 
-    Args:
-        path: Input file. Only its name is looked at.
+    Parameters
+    ----------
+    path : str or Path
+        Input file. Only its name is looked at.
 
-    Returns:
-        fmt: ``"bam"`` for ``.bam``; ``"fastq"`` for ``.fastq``, ``.fq`` and their
+    Returns
+    -------
+    fmt : {"auto", "fastq", "bam"}
+        ``"bam"`` for ``.bam``; ``"fastq"`` for ``.fastq``, ``.fq`` and their
         ``.gz`` / ``.bgz`` variants.
 
-    Raises:
-        ValueError: The extension is not recognised.
+    Raises
+    ------
+    ValueError
+        The extension is not recognised.
     """
     raise NotImplementedError
 
@@ -56,17 +65,25 @@ def scan_reads(path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     * secondary (``0x100``) and supplementary (``0x800``) alignments are dropped;
     * unmapped reads (``0x4``) are kept.
 
-    Args:
-        path: FASTQ (plain, ``.gz`` or ``.bgz``) or BAM file.
-        fmt: ``"fastq"``, ``"bam"``, or ``"auto"`` to use :func:`detect_format`.
+    Parameters
+    ----------
+    path : str or Path
+        FASTQ (plain, ``.gz`` or ``.bgz``) or BAM file.
+    fmt : {"auto", "fastq", "bam"}, default "auto"
+        ``"fastq"``, ``"bam"``, or ``"auto"`` to use :func:`detect_format`.
 
-    Returns:
-        reads: LazyFrame with exactly the columns in :data:`READ_COLUMNS` (all String).
+    Returns
+    -------
+    reads : polars.LazyFrame
+        LazyFrame with exactly the columns in :data:`READ_COLUMNS` (all String).
         ``quality_scores`` is the raw ASCII quality string (no offset applied).
 
-    Raises:
-        FileNotFoundError: ``path`` does not exist.
-        ValueError: ``fmt="auto"`` and the format cannot be determined.
+    Raises
+    ------
+    FileNotFoundError
+        ``path`` does not exist.
+    ValueError
+        ``fmt="auto"`` and the format cannot be determined.
     """
     raise NotImplementedError
 
@@ -82,13 +99,19 @@ def detect_encoding(min_char: int) -> Encoding:
     * ``min_char <= 126`` -> ``Encoding("Illumina 1.5", 64)``  (i.e. ``64`` or ``>= 66``)
     * otherwise           -> ``ValueError``
 
-    Args:
-        min_char: ASCII code of the lowest quality character seen.
+    Parameters
+    ----------
+    min_char : int
+        ASCII code of the lowest quality character seen.
 
-    Returns:
-        encoding: The matching :class:`Encoding` (its ``name`` and ``offset``).
+    Returns
+    -------
+    encoding : Encoding
+        The matching :class:`Encoding` (its ``name`` and ``offset``).
 
-    Raises:
-        ValueError: ``min_char`` is below 33 or above 126.
+    Raises
+    ------
+    ValueError
+        ``min_char`` is below 33 or above 126.
     """
     raise NotImplementedError

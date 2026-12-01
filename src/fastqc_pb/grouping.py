@@ -16,11 +16,15 @@ def linear_interval(max_len: int) -> int:
 
     Examples: 76 -> 2, 150 -> 5, 250 -> 5, 1000 -> 20.
 
-    Args:
-        max_len: Longest read length. Only meaningful for ``max_len > 75``.
+    Parameters
+    ----------
+    max_len : int
+        Longest read length. Only meaningful for ``max_len > 75``.
 
-    Returns:
-        interval: The bin width (number of positions per bin after position 9).
+    Returns
+    -------
+    interval : int
+        The bin width (number of positions per bin after position 9).
     """
     raise NotImplementedError
 
@@ -49,12 +53,17 @@ def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
       E.g. 150bp -> 1..9, (10,14), (15,19), ..., (145,149), (150,150).
       1000bp (interval 20) -> 1..9, (10,19), (20,39), (40,59), ..., (980,999), (1000,1000).
 
-    Args:
-        max_len: Longest read length.
-        nogroup: FastQC ``--nogroup``: never group.
+    Parameters
+    ----------
+    max_len : int
+        Longest read length.
+    nogroup : bool, default False
+        FastQC ``--nogroup``: never group.
 
-    Returns:
-        groups: The bins as 1-based inclusive ``(start, end)`` pairs, in position order.
+    Returns
+    -------
+    groups : list of tuple of (int, int)
+        The bins as 1-based inclusive ``(start, end)`` pairs, in position order.
     """
     raise NotImplementedError
 
@@ -62,11 +71,16 @@ def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
 def group_label(start: int, end: int) -> str:
     """Format a bin the way FastQC writes it in the ``Base`` / ``Position`` column.
 
-    Args:
-        start: First position of the bin (1-based).
-        end: Last position of the bin (inclusive).
+    Parameters
+    ----------
+    start : int
+        First position of the bin (1-based).
+    end : int
+        Last position of the bin (inclusive).
 
-    Returns:
-        label: ``"7"`` when ``start == end``, else ``"10-14"``.
+    Returns
+    -------
+    label : str
+        ``"7"`` when ``start == end``, else ``"10-14"``.
     """
     raise NotImplementedError

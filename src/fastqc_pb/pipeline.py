@@ -15,15 +15,23 @@ def run(path: str | Path, cfg: Config | None = None) -> list[ModuleResult]:
     ``run_all`` (with ``load_limits(cfg.limits_path)``). ``cfg.threads`` sets the
     polars / polars-bio thread count when given.
 
-    Args:
-        path: Input FASTQ or BAM file.
-        cfg: Run options; ``None`` means ``Config()``.
+    Parameters
+    ----------
+    path : str or Path
+        Input FASTQ or BAM file.
+    cfg : Config, optional
+        Run options; ``None`` means ``Config()``.
 
-    Returns:
-        results: One :class:`ModuleResult` per reported module, in FastQC order.
+    Returns
+    -------
+    results : list of ModuleResult
+        One :class:`ModuleResult` per reported module, in FastQC order.
 
-    Raises:
-        FileNotFoundError: ``path`` does not exist.
-        ValueError: Unknown format or unreadable content.
+    Raises
+    ------
+    FileNotFoundError
+        ``path`` does not exist.
+    ValueError
+        Unknown format or unreadable content.
     """
     raise NotImplementedError

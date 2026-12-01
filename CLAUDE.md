@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+## Project basics
+- Package `fastqc_pb` (src layout); plan and status in `PLAN.md`.
+- Conda env `fastqc-pb` (`~/miniforge3/envs/fastqc-pb`); run tools as
+  `~/miniforge3/envs/fastqc-pb/bin/{python,pytest,ruff}`.
+- Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
+- Division of work: Claude writes tests and skeletons (signatures plus docstrings,
+  bodies `raise NotImplementedError`); the user writes the implementations. Don't fill in
+  `NotImplementedError` bodies unless asked.
+- FastQC 0.12.1 is the reference. Verify behaviour against the real `fastqc` in the env
+  (toy inputs, or `javap -c` on its classes) rather than from memory.
+
+## Docstring style: numpy
+Every public function, method, property and dataclass gets a numpy-style docstring.
+Docstrings in the skeleton are the spec, so they must be precise.
+
+Structure, in this order (omit sections that don't apply):
+
+```python
+def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
+    """One-line summary in the imperative or as a noun phrase.
+
+    Optional details: the algorithm, FastQC quirks, examples.
+
+    Parameters
+    ----------
+    max_len : int
+        Longest read length.
+    nogroup : bool, default False
+        FastQC ``--nogroup``: never group.
+
+    Returns
+    -------
+    groups : list of tuple of (int, int)
+        The bins as 1-based inclusive ``(start, end)`` pairs.
+
+    Raises
+    ------
+    ValueError
+        When it is raised.
+    """
+```
+
+Rules:
+- **`Returns` always names the returned value** (`interval : int`, not just `int`), so it is
+  clear *what* is returned (e.g. `linear_interval` returns `interval`, not `group_count`).
+- **Types match the annotations exactly**, written the numpy way:
+  - `X | Y` -> `X or Y`; three or more -> `X, Y or Z`
+  - `list[X]` -> `list of X`; `tuple[a, b]` -> `tuple of (a, b)`; `dict[K, V]` -> `dict of {K: V}`
+  - `Literal[...]` and its aliases (`Format`, `Status`) -> the value set, e.g. `{"pass", "warn", "fail"}`
+  - `pl.DataFrame` / `pl.LazyFrame` -> `polars.DataFrame` / `polars.LazyFrame`
+  - other aliases (e.g. `Limits`) keep their name
+- **Defaults:** a `None` default -> `, optional` (drop `None` from the type); any other default ->
+  `, default <value>` (e.g. `fmt : {"auto", "fastq", "bam"}, default "auto"`).
+- **Dataclasses** use an `Attributes` section with the same type rules (no `__init__` docstring).
+- **Properties** document only `Returns`.
+- **QC module `compute(tables, cfg, limits)` functions** don't repeat their parameters; they are
+  documented once in `src/fastqc_pb/modules/__init__.py`. Each `compute` documents
+  `result : ModuleResult` (table rows, column dtypes) and how `status` is decided.
+- Use double backticks for code (``` ``x`` ```) and `:func:` / `:class:` / `:data:` for cross-references.
+- Docstrings that show `\t` / `\n` must write them as `\\t` / `\\n` (or use a raw docstring);
+  otherwise they become real tab and newline characters.
+- When a signature changes, update its docstring types in the same edit.

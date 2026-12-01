@@ -18,11 +18,15 @@ def format_total_bases(n: int) -> str:
     Scaled values get one decimal, and a trailing ``.0`` is dropped:
     3_000 -> ``"3 kbp"``, 1_414_000 -> ``"1.4 Mbp"``.
 
-    Args:
-        n: Total number of bases.
+    Parameters
+    ----------
+    n : int
+        Total number of bases.
 
-    Returns:
-        text: The formatted value, e.g. ``"1.4 Mbp"``.
+    Returns
+    -------
+    text : str
+        The formatted value, e.g. ``"1.4 Mbp"``.
     """
     raise NotImplementedError
 
@@ -30,8 +34,10 @@ def format_total_bases(n: int) -> str:
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     """Basic Statistics.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``, status always ``"pass"``. The table has
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``, status always ``"pass"``. The table has
         these rows, in this order (both columns are strings):
 
         ======================================  ===========================================

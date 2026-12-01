@@ -17,8 +17,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Positions run from ``1`` to ``max_length - longest_adapter_len + 1`` and are binned
     with ``base_groups`` of that span. A bin's value is the mean of its positions.
 
-    Returns:
-        result: ``name=NAME``. ``columns`` is ``["Position", *adapter names in list order]``
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``. ``columns`` is ``["Position", *adapter names in list order]``
         (adapters from ``load_adapters(cfg.adapters_path)``; ``adapter_pos`` holds the same
         names). One row per bin; ``Position`` is a group label, the rest are floats. When
         the span is <= 0 (all reads shorter than the adapters), the table has no rows.

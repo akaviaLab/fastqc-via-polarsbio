@@ -17,8 +17,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     A read's quality is ``mean_qchar - offset``, where ``mean_qchar`` is already floored.
     Length-0 reads are excluded.
 
-    Returns:
-        result: ``name=NAME``, ``columns=COLUMNS``. Rows cover **every** integer from the
+    Returns
+    -------
+    result : ModuleResult
+        ``name=NAME``, ``columns=COLUMNS``. Rows cover **every** integer from the
         minimum to the maximum quality seen, with ``0.0`` for gaps. ``Quality`` is an int
         and ``Count`` a float.
 

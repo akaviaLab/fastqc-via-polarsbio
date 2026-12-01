@@ -22,11 +22,16 @@ def render_html(results: list[ModuleResult], filename: str) -> str:
 
     Use Jinja2 for the template (``report/templates/``) and matplotlib for the plots.
 
-    Args:
-        results: Module results in output order.
-        filename: Input file name, shown in the page title and header.
+    Parameters
+    ----------
+    results : list of ModuleResult
+        Module results in output order.
+    filename : str
+        Input file name, shown in the page title and header.
 
-    Returns:
-        html: The complete HTML document.
+    Returns
+    -------
+    html : str
+        The complete HTML document.
     """
     raise NotImplementedError
