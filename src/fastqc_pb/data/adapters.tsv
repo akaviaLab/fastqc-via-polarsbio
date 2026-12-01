@@ -1,0 +1,9 @@
+# Adapter sequences searched by the Adapter Content module.
+# Same entries and order as FastQC 0.12.1 adapter_list.txt, so the column layout matches.
+# Format: name<TAB>sequence  (sequences are 12bp; FastQC matches exact substrings)
+Illumina Universal Adapter	AGATCGGAAGAG
+Illumina Small RNA 3' Adapter	TGGAATTCTCGG
+Illumina Small RNA 5' Adapter	GATCGTCGGACT
+Nextera Transposase Sequence	CTGTCTCTTATA
+PolyA	AAAAAAAAAAAA
+PolyG	GGGGGGGGGGGG

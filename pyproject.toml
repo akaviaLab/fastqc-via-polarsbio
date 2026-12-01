@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fastqc-pb"
+version = "0.1.0"
+description = "FastQC-equivalent quality control for FASTQ/BAM, built on polars-bio"
+readme = "PLAN.md"
+requires-python = ">=3.11"
+dependencies = [
+    "polars-bio>=0.38",
+    "polars>=1.0",
+    "jinja2",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "pytest-xdist", "ruff", "pysam"]
+
+[project.scripts]
+fastqc-pb = "fastqc_pb.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fastqc_pb = ["data/*.tsv", "data/*.txt", "report/templates/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-ra"
+markers = [
+    "nfcore: needs the nf-core test datasets (downloaded; skipped when offline)",
+    "multiqc: needs the multiqc executable",
+    "slow: slow tests (run `pytest -m 'not slow'` for a fast loop)",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,51 @@
+"""QC modules. Each one is ``compute(tables, cfg, limits) -> ModuleResult | None``."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from fastqc_pb.aggregate import Tables
+from fastqc_pb.config import Config
+from fastqc_pb.limits import Limits
+from fastqc_pb.types import ModuleResult
+
+from . import (
+    adapter_content,
+    basic_stats,
+    duplication,
+    length_dist,
+    n_content,
+    overrepresented,
+    per_base_content,
+    per_base_quality,
+    per_seq_gc,
+    per_seq_quality,
+    per_tile_quality,
+)
+
+ComputeFn = Callable[[Tables, Config, Limits], ModuleResult | None]
+
+#: (FastQC module name, compute function, limits key or None), in FastQC 0.12.1 output order.
+#: A module whose limits key has ``ignore != 0`` is skipped.
+MODULE_ORDER: list[tuple[str, ComputeFn, str | None]] = [
+    ("Basic Statistics", basic_stats.compute, None),
+    ("Per base sequence quality", per_base_quality.compute, "quality_base"),
+    ("Per tile sequence quality", per_tile_quality.compute, "tile"),
+    ("Per sequence quality scores", per_seq_quality.compute, "quality_sequence"),
+    ("Per base sequence content", per_base_content.compute, "sequence"),
+    ("Per sequence GC content", per_seq_gc.compute, "gc_sequence"),
+    ("Per base N content", n_content.compute, "n_content"),
+    ("Sequence Length Distribution", length_dist.compute, "sequence_length"),
+    ("Sequence Duplication Levels", duplication.compute, "duplication"),
+    ("Overrepresented sequences", overrepresented.compute, "overrepresented"),
+    ("Adapter Content", adapter_content.compute, "adapter"),
+]
+
+
+def run_all(tables: Tables, cfg: Config, limits: Limits) -> list[ModuleResult]:
+    """Run every module in :data:`MODULE_ORDER`.
+
+    Skip modules that are ignored in ``limits`` or whose ``compute`` returns ``None``.
+    The result keeps FastQC order.
+    """
+    raise NotImplementedError

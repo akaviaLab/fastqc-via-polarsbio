@@ -1,0 +1,10 @@
+PASS	Basic Statistics	test.paired_end.sorted.bam
+PASS	Per base sequence quality	test.paired_end.sorted.bam
+PASS	Per sequence quality scores	test.paired_end.sorted.bam
+FAIL	Per base sequence content	test.paired_end.sorted.bam
+FAIL	Per sequence GC content	test.paired_end.sorted.bam
+PASS	Per base N content	test.paired_end.sorted.bam
+WARN	Sequence Length Distribution	test.paired_end.sorted.bam
+PASS	Sequence Duplication Levels	test.paired_end.sorted.bam
+WARN	Overrepresented sequences	test.paired_end.sorted.bam
+PASS	Adapter Content	test.paired_end.sorted.bam

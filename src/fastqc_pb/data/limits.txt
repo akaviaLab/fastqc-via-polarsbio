@@ -1,0 +1,61 @@
+# Thresholds for the QC modules, same format and defaults as FastQC 0.12.1 limits.txt.
+# Format: module<TAB>level<TAB>value     level is one of: warn, error, ignore
+# "ignore 1" disables a module entirely.
+
+duplication	ignore	0
+kmer	ignore	1
+n_content	ignore	0
+overrepresented	ignore	0
+quality_base	ignore	0
+sequence	ignore	0
+gc_sequence	ignore	0
+quality_sequence	ignore	0
+tile	ignore	0
+sequence_length	ignore	0
+adapter	ignore	0
+
+# Sequence Duplication Levels: % of sequences remaining after deduplication
+duplication	warn	70
+duplication	error	50
+
+# Kmer Content (disabled by default, not implemented)
+kmer	warn	2
+kmer	error	5
+
+# Per base N content: % N at any position
+n_content	warn	5
+n_content	error	20
+
+# Overrepresented sequences: % of total for any single sequence
+overrepresented	warn	0.1
+overrepresented	error	1
+
+# Per base sequence quality: lower quartile / median at any position
+quality_base_lower	warn	10
+quality_base_lower	error	5
+quality_base_median	warn	25
+quality_base_median	error	20
+
+# Per base sequence content: max |A-T| or |G-C| difference at any position
+sequence	warn	10
+sequence	error	20
+
+# Per sequence GC content: % of reads deviating from the fitted normal distribution
+gc_sequence	warn	15
+gc_sequence	error	30
+
+# Per sequence quality scores: most frequent mean quality
+quality_sequence	warn	27
+quality_sequence	error	20
+
+# Per tile sequence quality: max deviation of a tile from the position mean
+tile	warn	5
+tile	error	10
+
+# Sequence Length Distribution: warn if lengths differ, error if any length is 0
+sequence_length	warn	1
+sequence_length	error	1
+
+# Adapter Content: % of reads with adapter at any position
+adapter	warn	5
+adapter	error	10

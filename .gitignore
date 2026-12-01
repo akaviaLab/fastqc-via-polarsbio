@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# downloaded test data (fetched by scripts/fetch_nfcore_data.py)
+tests/data/nfcore/
+
+# outputs
+out/
+*_fastqc/
+*_fastqc.html
+*_fastqc.zip
+multiqc_report.html
+multiqc_data/
+# ...but goldens are committed
+!tests/golden/**
+
+# editors
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/

@@ -1,0 +1,10 @@
+# Minimal contaminant list for the Overrepresented sequences "Possible Source" column.
+# FastQC's full contaminant_list.txt is GPL-3 and is not vendored here; pass it with
+# --contaminants /path/to/contaminant_list.txt to get FastQC-identical source annotations.
+# Format: name<TAB>sequence
+Illumina Universal Adapter	AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC
+Illumina Multiplexing Adapter 1	GATCGGAAGAGCACACGTCT
+Illumina Single End PCR Primer 1	AATGATACGGCGACCACCGAGATCTACACTCTTTCCCTACACGACGCTCTTCCGATCT
+Illumina Small RNA 3p Adapter 1	ATCTCGTATGCCGTCTTCTGCTTG
+Nextera Transposase Read 1	TCGTCGGCAGCGTCAGATGTGTATAAGAGACAG
+Nextera Transposase Read 2	GTCTCGTGGGCTCGGAGATGTGTATAAGAGACAG

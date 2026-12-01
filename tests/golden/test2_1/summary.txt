@@ -1,0 +1,11 @@
+PASS	Basic Statistics	test2_1.fastq.gz
+PASS	Per base sequence quality	test2_1.fastq.gz
+FAIL	Per tile sequence quality	test2_1.fastq.gz
+PASS	Per sequence quality scores	test2_1.fastq.gz
+FAIL	Per base sequence content	test2_1.fastq.gz
+FAIL	Per sequence GC content	test2_1.fastq.gz
+PASS	Per base N content	test2_1.fastq.gz
+WARN	Sequence Length Distribution	test2_1.fastq.gz
+PASS	Sequence Duplication Levels	test2_1.fastq.gz
+FAIL	Overrepresented sequences	test2_1.fastq.gz
+PASS	Adapter Content	test2_1.fastq.gz

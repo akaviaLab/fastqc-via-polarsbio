@@ -1,0 +1,26 @@
+name: fastqc-pb
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - pip
+  # runtime
+  - polars>=1.0
+  - jinja2
+  - matplotlib-base
+  # dev / test
+  - pytest
+  - pytest-cov
+  - pytest-xdist
+  - ruff
+  - ipykernel
+  - pysam          # build synthetic BAM fixtures in tests
+  - htslib         # bgzip/tabix: BGZF fixtures (.gz + .gzi)
+  - samtools
+  # test oracles only (not runtime deps)
+  - fastqc=0.12.1  # matches the nf-core fastqc module version
+  - multiqc
+  - pip:
+      - polars-bio==0.38.0   # conda-forge/bioconda lag behind (max 0.36.2)
+      - -e .

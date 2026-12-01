@@ -1,0 +1,39 @@
+"""Overrepresented sequences."""
+
+from __future__ import annotations
+
+from fastqc_pb.adapters import Adapter
+from fastqc_pb.aggregate import Tables
+from fastqc_pb.config import Config
+from fastqc_pb.limits import Limits
+from fastqc_pb.types import ModuleResult
+
+NAME = "Overrepresented sequences"
+COLUMNS = ["Sequence", "Count", "Percentage", "Possible Source"]
+
+
+def find_contaminant(seq: str, contaminants: list[Adapter]) -> str:
+    """FastQC's ``ContaminentFinder.findContaminantHit`` (simplified).
+
+    Return ``"<name> (<pct>% over <len>bp)"`` for the best hit, or ``"No Hit"``.
+    A hit is: the query (or its reverse complement) is a substring of a contaminant,
+    or vice versa (100% over the shorter length). Otherwise the best ungapped
+    overlap of >= 20bp with at most 1 mismatch. The best hit is the longest overlap,
+    then the fewest mismatches, then the first in list order. ``pct`` is the integer
+    identity percentage.
+    """
+    raise NotImplementedError
+
+
+def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
+    """Sequences in ``dup_counts`` with ``count / total_reads * 100 > overrepresented.warn``.
+
+    Sorted by count descending (ties: sequence ascending). ``Count`` is an int,
+    ``Percentage`` a float, and ``Possible Source`` comes from :func:`find_contaminant`
+    with ``load_contaminants(cfg.contaminants_path)``. The table may be empty;
+    the module is still reported.
+
+    Status: ``"fail"`` if the top percentage is > ``overrepresented.error``; ``"warn"``
+    if any row exists. ``"pass"`` when empty.
+    """
+    raise NotImplementedError
