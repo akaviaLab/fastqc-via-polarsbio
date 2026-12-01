@@ -1,4 +1,20 @@
-"""QC modules. Each one is ``compute(tables, cfg, limits) -> ModuleResult | None``."""
+"""QC modules.
+
+Every module file defines ``NAME`` (the FastQC module name), usually ``COLUMNS``, and::
+
+    compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None
+
+with the same arguments everywhere (so they are documented only here):
+
+Args:
+    tables: Aggregates from ``aggregate.compute_tables``.
+    cfg: Run options (``cfg.nogroup`` for binning, adapter/contaminant paths, ...).
+    limits: Thresholds from ``limits.load_limits``; each module reads its own keys.
+
+Each module's ``Returns:`` section describes its ``result`` (table rows and dtypes) and
+how its ``status`` is decided. ``None`` means the module is not applicable and is
+left out of the report (only Per tile sequence quality does this).
+"""
 
 from __future__ import annotations
 
@@ -46,6 +62,13 @@ def run_all(tables: Tables, cfg: Config, limits: Limits) -> list[ModuleResult]:
     """Run every module in :data:`MODULE_ORDER`.
 
     Skip modules that are ignored in ``limits`` or whose ``compute`` returns ``None``.
-    The result keeps FastQC order.
+
+    Args:
+        tables: Aggregates from ``compute_tables``.
+        cfg: Run options.
+        limits: Thresholds from ``load_limits``.
+
+    Returns:
+        results: The reported modules' results, in FastQC order.
     """
     raise NotImplementedError

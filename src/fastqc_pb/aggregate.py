@@ -55,8 +55,10 @@ class Tables:
             lowercase input is uppercased; other characters are not counted).
             Feeds Per base sequence content, Per base N content and %GC.
         tile_pos_qual: ``(tile, position) -> sum_qchar, n``. Empty when the read names carry
-            no Illumina tile. Sampling follows FastQC: all of the first 10,000 reads, then
-            only reads whose 1-based index is divisible by 10.
+            no Illumina tile. Sampling follows FastQC and uses each read's **global** 1-based
+            index in the file (``start_index`` + its 1-based index within the chunk): every read
+            with global index <= 10,000 is counted, and after that only reads whose global
+            index is divisible by 10.
         adapter_pos: ``(adapter, first_pos) -> count``. A read is counted once per adapter,
             at the first (leftmost) exact occurrence. Modules turn this into cumulative %.
         dup_counts: ``seq -> count`` for duplication/overrepresented. ``seq`` is the read
@@ -83,12 +85,21 @@ class Tables:
 
     @property
     def encoding(self) -> Encoding:
-        """``detect_encoding(min_qchar)``. Defaults to Sanger when there are no qualities."""
+        """The file's quality encoding.
+
+        Returns:
+            encoding: ``detect_encoding(min_qchar)``, or Sanger (offset 33) when ``min_qchar``
+            is ``None`` (no qualities).
+        """
         raise NotImplementedError
 
     @property
     def max_length(self) -> int:
-        """Longest read length (0 if there are no reads)."""
+        """The longest read.
+
+        Returns:
+            max_length: Longest read length in ``read_hist`` (0 if there are no reads).
+        """
         raise NotImplementedError
 
 
@@ -100,16 +111,40 @@ def extract_tile(name: str) -> str | None:
     * 7 or more fields (Casava 1.8+: ``inst:run:flowcell:lane:tile:x:y``) -> field 4 (0-based)
     * 5 or 6 fields (older: ``inst:lane:tile:x:y``) -> field 2
     * otherwise -> ``None``
+
+    Args:
+        name: Read name as in the ``name`` column (no leading ``@``).
+
+    Returns:
+        tile: The tile field as a string, or ``None`` if the name has no tile.
     """
     raise NotImplementedError
 
 
-def compute_tables(lf: pl.LazyFrame, cfg: Config, adapters: list[Adapter], filename: str) -> Tables:
-    """Build all :class:`Tables` from a LazyFrame produced by ``reader.scan_reads``.
+def compute_tables(
+    lf: pl.LazyFrame,
+    cfg: Config,
+    adapters: list[Adapter],
+    filename: str,
+    start_index: int = 0,
+) -> Tables:
+    """Build all :class:`Tables` in one pass.
 
     Use vectorized polars (explode / str ops / group_by) rather than Python loops
     over reads, except where FastQC's order-dependent rules make that impossible
     (the dup-limit cut-off and tile sampling need a row index).
+
+    Args:
+        lf: Reads from ``reader.scan_reads``.
+        cfg: Run options; ``cfg.dup_unique_limit`` caps ``dup_counts``.
+        adapters: Adapters to search for (``adapter_pos`` uses their ``name``).
+        filename: Stored in ``Tables.filename`` (file name without directory).
+        start_index: Number of reads in the file before this chunk (0 for a whole file
+            or the first chunk). Used only for tile sampling, so the tiles of separately
+            computed chunks merge exactly.
+
+    Returns:
+        tables: The aggregates for these reads.
     """
     raise NotImplementedError
 
@@ -120,9 +155,20 @@ def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Table
     Count tables are summed per key, ``total_reads`` adds, ``min_qchar`` is the min,
     ``filename`` comes from ``a``.
 
-    ``dup_counts``, ``dup_count_at_limit`` and tile sampling are order-dependent. The merge
-    is exact only while the combined number of distinct ``seq`` values is at most
-    ``dup_unique_limit`` and the combined read count is at most 10,000. Beyond that, it
-    approximates: keys of ``b`` not already in ``a`` are added until the limit is reached.
+    ``tile_pos_qual`` is summed like the other count tables. This is exact provided ``b``
+    was computed with ``start_index = a.total_reads`` (plus ``a``'s own start index).
+
+    ``dup_counts`` and ``dup_count_at_limit`` depend on read order. The merge is exact only
+    while the combined number of distinct ``seq`` values is at most ``dup_unique_limit``.
+    Beyond that, it approximates: keys of ``b`` not already in ``a`` are added until the
+    limit is reached.
+
+    Args:
+        a: Tables of the earlier chunk.
+        b: Tables of the later chunk.
+        dup_unique_limit: Same value as ``cfg.dup_unique_limit`` used for both chunks.
+
+    Returns:
+        merged: New tables; ``a`` and ``b`` are not modified.
     """
     raise NotImplementedError

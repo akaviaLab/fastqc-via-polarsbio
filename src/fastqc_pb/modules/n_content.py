@@ -12,11 +12,16 @@ COLUMNS = ["Base", "N-Count"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Percentage of N per bin: ``N / (A+C+G+T+N) * 100`` summed over the bin's positions.
+    """Per base N content.
 
-    Bins from ``base_groups(max_length, cfg.nogroup)``. ``N-Count`` is a float (a
-    percentage, despite the name).
+    For each bin (``base_groups(max_length, cfg.nogroup)``): ``N / (A+C+G+T+N) * 100``,
+    with counts summed over the bin's positions.
 
-    Status: ``"fail"`` if any bin is > ``n_content.error``; ``"warn"`` if > ``n_content.warn``.
+    Returns:
+        result: ``name=NAME``, ``columns=COLUMNS``. One row per bin; ``Base`` is a group
+        label, ``N-Count`` a float (a percentage, despite the name).
+
+        ``status``: ``"fail"`` if any bin is > ``n_content.error``; ``"warn"`` if >
+        ``n_content.warn``.
     """
     raise NotImplementedError

@@ -32,22 +32,48 @@ def parse_limits(text: str) -> Limits:
     """Parse limits-file text.
 
     Each non-blank line not starting with ``#`` is ``module<WS>level<WS>value``
-    (any run of whitespace separates fields). Values are floats. Raises
-    ``ValueError`` for a malformed line or a level other than warn/error/ignore.
+    (any run of whitespace separates fields). Values are floats.
+
+    Args:
+        text: Contents of a limits file.
+
+    Returns:
+        limits: Only the entries present in ``text``, e.g. ``{"adapter": {"warn": 3.0}}``.
+
+    Raises:
+        ValueError: A malformed line, or a level other than warn/error/ignore.
     """
     raise NotImplementedError
 
 
 def load_limits(path: str | Path | None = None) -> Limits:
-    """Return the limits to use for a run.
+    """The limits to use for a run.
 
-    Start from a deep copy of :data:`DEFAULT_LIMITS`; if ``path`` is given,
-    parse it and override only the entries it contains (a user file may set a
-    single threshold). The returned dict is never ``DEFAULT_LIMITS`` itself.
+    Start from a deep copy of :data:`DEFAULT_LIMITS`; if ``path`` is given, parse it and
+    override only the entries it contains (a user file may set a single threshold).
+
+    Args:
+        path: A user limits file (FastQC ``--limits``), or ``None`` for the defaults only.
+
+    Returns:
+        limits: The merged limits. Never ``DEFAULT_LIMITS`` itself, so callers may mutate it.
+
+    Raises:
+        FileNotFoundError: ``path`` does not exist.
+        ValueError: Propagated from :func:`parse_limits`.
     """
     raise NotImplementedError
 
 
 def is_ignored(limits: Limits, module_key: str) -> bool:
-    """True if ``limits[module_key]["ignore"]`` is non-zero (module disabled)."""
+    """Whether a module is disabled.
+
+    Args:
+        limits: Limits from :func:`load_limits`.
+        module_key: Limits key, e.g. ``"adapter"`` or ``"kmer"``.
+
+    Returns:
+        ignored: ``True`` if ``limits[module_key]["ignore"]`` is non-zero; ``False`` if it is
+        zero or missing.
+    """
     raise NotImplementedError

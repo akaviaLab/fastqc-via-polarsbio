@@ -16,13 +16,21 @@ class OutputPaths:
 
 
 def output_stem(path: str | Path) -> str:
-    """FastQC's base name: drop the directory, then strip each of these suffixes **once,
-    in this order**, only when at the end (case-sensitive): ``.gz``, ``.bz2``, ``.txt``,
-    ``.fastq``, ``.fq``, ``.csfastq``, ``.sam``, ``.bam``, ``.ubam``.
+    """FastQC's base name for the output files.
+
+    Drop the directory, then strip each of these suffixes **once, in this order**, only
+    when at the end (case-sensitive): ``.gz``, ``.bz2``, ``.txt``, ``.fastq``, ``.fq``,
+    ``.csfastq``, ``.sam``, ``.bam``, ``.ubam``.
 
     Checked against FastQC 0.12.1: ``x.fastq.gz`` -> ``x``, ``y.fq.txt.gz`` -> ``y``,
     ``w.gz.fastq`` -> ``w.gz`` (``.gz`` was checked before ``.fastq`` was removed),
     ``z.fastq.bgz`` -> ``z.fastq.bgz`` (FastQC itself can't read .bgz; we can).
+
+    Args:
+        path: Input file.
+
+    Returns:
+        stem: The base name, e.g. ``"x"`` (outputs are ``{stem}_fastqc.html`` / ``.zip``).
     """
     raise NotImplementedError
 
@@ -30,11 +38,18 @@ def output_stem(path: str | Path) -> str:
 def write_outputs(
     results: list[ModuleResult], path: str | Path, outdir: str | Path, version: str | None = None
 ) -> OutputPaths:
-    """Write ``{stem}_fastqc.html`` and ``{stem}_fastqc.zip`` into ``outdir`` (created if needed).
+    """Write ``{stem}_fastqc.html`` and ``{stem}_fastqc.zip`` into ``outdir``.
 
-    The zip contains, under a folder ``{stem}_fastqc/``:
-    ``fastqc_data.txt``, ``summary.txt`` and ``fastqc_report.html``.
-    Existing outputs are overwritten. ``path`` is the input file; its name is used for
-    the stem and for ``summary.txt``.
+    The zip contains, under a folder ``{stem}_fastqc/``: ``fastqc_data.txt``,
+    ``summary.txt`` and ``fastqc_report.html``. Existing outputs are overwritten.
+
+    Args:
+        results: Module results in output order.
+        path: The input file; its name gives the stem and the ``summary.txt`` filename.
+        outdir: Output directory (created if needed).
+        version: Written after ``##FastQC``; ``None`` means ``FASTQC_COMPAT_VERSION``.
+
+    Returns:
+        paths: Where the HTML and zip were written, and the folder name inside the zip.
     """
     raise NotImplementedError

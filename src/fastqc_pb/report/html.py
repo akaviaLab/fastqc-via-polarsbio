@@ -6,10 +6,10 @@ from fastqc_pb.types import ModuleResult
 
 
 def render_html(results: list[ModuleResult], filename: str) -> str:
-    """Render a single, self-contained HTML page (no external ``src=`` / ``href=``;
-    plots are inline SVG or base64 PNG; CSS is inline).
+    """Render a single, self-contained HTML page.
 
-    Requirements, which tests/test_html.py checks:
+    Nothing is loaded from outside the page (no external ``src=`` / ``href=``): plots are
+    inline SVG or base64 PNG and CSS is inline. Requirements, which tests/test_html.py checks:
 
     * a summary list with each module's name and status, linking to ``#M{index}``;
     * one ``<section id="M{index}">`` per module containing its name and a status class
@@ -21,5 +21,12 @@ def render_html(results: list[ModuleResult], filename: str) -> str:
       (which are tables).
 
     Use Jinja2 for the template (``report/templates/``) and matplotlib for the plots.
+
+    Args:
+        results: Module results in output order.
+        filename: Input file name, shown in the page title and header.
+
+    Returns:
+        html: The complete HTML document.
     """
     raise NotImplementedError

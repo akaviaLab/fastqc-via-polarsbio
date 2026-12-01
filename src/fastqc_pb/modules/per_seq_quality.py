@@ -12,15 +12,18 @@ COLUMNS = ["Quality", "Count"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Histogram of per-read mean quality.
+    """Per sequence quality scores: histogram of per-read mean quality.
 
-    A read's quality is ``mean_qchar - offset``, where ``mean_qchar`` is already
-    floored. Length-0 reads are excluded. Rows cover **every** integer from the minimum
-    to the maximum quality seen, with ``0.0`` for gaps. ``Quality`` is an int and
-    ``Count`` a float.
+    A read's quality is ``mean_qchar - offset``, where ``mean_qchar`` is already floored.
+    Length-0 reads are excluded.
 
-    Status uses the mode (the most frequent quality; on a tie, the lowest one wins).
-    ``"fail"`` if mode **<=** ``quality_sequence.error``; ``"warn"`` if mode **<=**
-    ``quality_sequence.warn``.
+    Returns:
+        result: ``name=NAME``, ``columns=COLUMNS``. Rows cover **every** integer from the
+        minimum to the maximum quality seen, with ``0.0`` for gaps. ``Quality`` is an int
+        and ``Count`` a float.
+
+        ``status`` uses the mode (the most frequent quality; on a tie, the lowest one
+        wins). ``"fail"`` if mode **<=** ``quality_sequence.error``; ``"warn"`` if mode
+        **<=** ``quality_sequence.warn``.
     """
     raise NotImplementedError

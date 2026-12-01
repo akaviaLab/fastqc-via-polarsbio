@@ -34,9 +34,8 @@ def corrected_count(
 ) -> float:
     """FastQC's ``DuplicationLevel.getCorrectedCount``.
 
-    Estimates how many distinct sequences with ``dup_level`` copies there really were,
-    given we only started tracking new sequences within the first ``count_at_limit``
-    reads::
+    Corrects for sequences we never tracked because they first appeared after the
+    unique limit was reached::
 
         if count_at_limit == total_count: return n_observed
         if total_count - n_observed < count_at_limit: return n_observed
@@ -48,26 +47,47 @@ def corrected_count(
                 p_not = 0.0
                 break
         return n_observed / (1 - p_not)
+
+    Args:
+        count_at_limit: ``Tables.dup_count_at_limit``.
+        total_count: ``Tables.total_reads``.
+        dup_level: The duplication level ``d`` (copies per sequence).
+        n_observed: How many tracked distinct sequences occur exactly ``d`` times.
+
+    Returns:
+        corrected: Estimated true number of distinct sequences with ``d`` copies
+        (``>= n_observed``).
     """
     raise NotImplementedError
 
 
 def level_slot(dup_level: int) -> int:
-    """Index into :data:`LEVEL_LABELS`: 1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10,
-    100-499 -> 11, 500-999 -> 12, 1000-4999 -> 13, 5000-9999 -> 14, >=10000 -> 15."""
+    """Map a duplication level to its row in :data:`LEVEL_LABELS`.
+
+    Args:
+        dup_level: Copies per sequence (>= 1).
+
+    Returns:
+        slot: 1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10, 100-499 -> 11, 500-999 -> 12,
+        1000-4999 -> 13, 5000-9999 -> 14, >= 10000 -> 15.
+    """
     raise NotImplementedError
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Duplication levels from ``tables.dup_counts``.
+    """Sequence Duplication Levels, from ``tables.dup_counts``.
 
     1. ``collated[d]`` = how many distinct seqs occur exactly ``d`` times.
     2. For each ``d``: ``c = corrected_count(dup_count_at_limit, total_reads, d, collated[d])``.
        ``dedup_total += c``, ``raw_total += c * d``, and ``total_pct[level_slot(d)] += c * d``.
-    3. ``Percentage of total`` = ``total_pct / raw_total * 100`` (16 rows, every slot).
-    4. ``extra["Total Deduplicated Percentage"] = dedup_total / raw_total * 100``.
+    3. ``Percentage of total`` = ``total_pct / raw_total * 100``.
 
-    Status uses that deduplicated percentage: ``"fail"`` if it is < ``duplication.error``;
-    ``"warn"`` if < ``duplication.warn``.
+    Returns:
+        result: ``name=NAME``, ``columns=COLUMNS``. 16 rows, one per :data:`LEVEL_LABELS`
+        entry (all slots, including zeros); ``Percentage of total`` is a float.
+        ``extra["Total Deduplicated Percentage"] = dedup_total / raw_total * 100``.
+
+        ``status`` uses that deduplicated percentage: ``"fail"`` if it is
+        < ``duplication.error``; ``"warn"`` if < ``duplication.warn``.
     """
     raise NotImplementedError

@@ -12,17 +12,19 @@ COLUMNS = ["Tile", "Base", "Mean"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
-    """``None`` when ``tables.tile_pos_qual`` is empty (FastQC omits the module).
+    """Per tile sequence quality.
 
-    Bins from ``base_groups(max_length, cfg.nogroup)``. For each tile and bin: the
-    tile's mean Phred over the bin (``sum_qchar / n - offset``). Then, per bin, subtract
-    the average of those tile means. ``Mean`` is that deviation (negative = worse than
-    average).
+    For each tile and bin (``base_groups(max_length, cfg.nogroup)``): the tile's mean Phred
+    over the bin (``sum_qchar / n - offset``). Then, per bin, subtract the average of those
+    tile means.
 
-    Rows are sorted by tile (numerically when every tile is an integer), then by bin.
-    ``Tile`` is a string, ``Base`` a group label, ``Mean`` a float.
+    Returns:
+        result: ``None`` when ``tables.tile_pos_qual`` is empty (FastQC omits the module).
+        Otherwise ``name=NAME``, ``columns=COLUMNS``; ``Mean`` is the deviation (negative =
+        worse than average). Rows are sorted by tile (numerically when every tile is an
+        integer), then by bin. ``Tile`` is a string, ``Base`` a group label, ``Mean`` a float.
 
-    Status: ``max_deviation`` = the largest ``-Mean`` (how far a tile falls *below*
-    average). ``"fail"`` if it is > ``tile.error``; ``"warn"`` if > ``tile.warn``.
+        ``status``: ``max_deviation`` = the largest ``-Mean`` (how far a tile falls *below*
+        average). ``"fail"`` if it is > ``tile.error``; ``"warn"`` if > ``tile.warn``.
     """
     raise NotImplementedError

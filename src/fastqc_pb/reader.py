@@ -28,19 +28,23 @@ class Encoding:
 
 
 def detect_format(path: str | Path) -> Format:
-    """Guess ``"fastq"`` or ``"bam"`` from the file name.
+    """Guess the input format from the file name.
 
-    ``.bam`` -> ``"bam"``; ``.fastq``, ``.fq`` and their ``.gz`` / ``.bgz`` variants
-    -> ``"fastq"``. Raises ``ValueError`` for anything else.
+    Args:
+        path: Input file. Only its name is looked at.
+
+    Returns:
+        fmt: ``"bam"`` for ``.bam``; ``"fastq"`` for ``.fastq``, ``.fq`` and their
+        ``.gz`` / ``.bgz`` variants.
+
+    Raises:
+        ValueError: The extension is not recognised.
     """
     raise NotImplementedError
 
 
 def scan_reads(path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     """Lazily scan reads with polars-bio.
-
-    Returns a LazyFrame with exactly the columns in :data:`READ_COLUMNS`.
-    ``quality_scores`` is the raw ASCII quality string (no offset applied).
 
     FASTQ: ``pb.scan_fastq`` (it also yields ``description``, which is dropped).
 
@@ -52,21 +56,39 @@ def scan_reads(path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     * secondary (``0x100``) and supplementary (``0x800``) alignments are dropped;
     * unmapped reads (``0x4``) are kept.
 
-    Raises ``FileNotFoundError`` if ``path`` does not exist and ``ValueError``
-    if the format cannot be determined.
+    Args:
+        path: FASTQ (plain, ``.gz`` or ``.bgz``) or BAM file.
+        fmt: ``"fastq"``, ``"bam"``, or ``"auto"`` to use :func:`detect_format`.
+
+    Returns:
+        reads: LazyFrame with exactly the columns in :data:`READ_COLUMNS` (all String).
+        ``quality_scores`` is the raw ASCII quality string (no offset applied).
+
+    Raises:
+        FileNotFoundError: ``path`` does not exist.
+        ValueError: ``fmt="auto"`` and the format cannot be determined.
     """
     raise NotImplementedError
 
 
 def detect_encoding(min_char: int) -> Encoding:
-    """Pick the quality encoding from the lowest quality character seen (an ASCII code).
+    """Pick the quality encoding from the lowest quality character in the file.
 
     Follows FastQC's ``PhredEncoding.getFastQEncodingOffset``:
 
-    * ``min_char < 33``  -> ``ValueError`` (no known encoding)
-    * ``min_char < 64``  -> ``Encoding("Sanger / Illumina 1.9", 33)``
-    * ``min_char == 65`` -> ``Encoding("Illumina 1.3", 64)``  (``'A'``, offset + 1)
+    * ``min_char < 33``   -> ``ValueError`` (no known encoding)
+    * ``min_char < 64``   -> ``Encoding("Sanger / Illumina 1.9", 33)``
+    * ``min_char == 65``  -> ``Encoding("Illumina 1.3", 64)``  (``'A'``, offset + 1)
     * ``min_char <= 126`` -> ``Encoding("Illumina 1.5", 64)``  (i.e. ``64`` or ``>= 66``)
-    * otherwise          -> ``ValueError``
+    * otherwise           -> ``ValueError``
+
+    Args:
+        min_char: ASCII code of the lowest quality character seen.
+
+    Returns:
+        encoding: The matching :class:`Encoding` (its ``name`` and ``offset``).
+
+    Raises:
+        ValueError: ``min_char`` is below 33 or above 126.
     """
     raise NotImplementedError

@@ -20,15 +20,19 @@ COLUMNS = [
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """One row per bin from ``base_groups(max_length, cfg.nogroup)``.
+    """Per base sequence quality.
 
     Phred = ``qchar - tables.encoding.offset``. For each **position**: the mean, plus
     percentiles 50/25/75/10/90 from ``_common.phred_percentile``. A bin's value is the
     plain average of its positions' values (FastQC does this, not a pooled percentile).
-    ``Base`` is ``group_label(start, end)``; the other columns are floats.
 
-    Status: ``"fail"`` if any bin has lower quartile < ``quality_base_lower.error`` or
-    median < ``quality_base_median.error``. ``"warn"`` with the warn thresholds.
-    Otherwise ``"pass"``. NaN values are skipped.
+    Returns:
+        result: ``name=NAME``, ``columns=COLUMNS``. One row per bin from
+        ``base_groups(max_length, cfg.nogroup)``; ``Base`` is ``group_label(start, end)``,
+        the other columns are floats.
+
+        ``status``: ``"fail"`` if any bin has lower quartile < ``quality_base_lower.error``
+        or median < ``quality_base_median.error``; ``"warn"`` likewise with the warn
+        thresholds; otherwise ``"pass"``. NaN values are skipped.
     """
     raise NotImplementedError

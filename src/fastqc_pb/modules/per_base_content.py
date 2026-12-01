@@ -12,12 +12,17 @@ COLUMNS = ["Base", "G", "A", "T", "C"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Percentage of G/A/T/C per bin (``base_groups(max_length, cfg.nogroup)``).
+    """Per base sequence content.
 
-    For each bin, sum the counts of each base over its positions. Each percentage is
-    ``base / (G+A+T+C) * 100`` (N excluded); a bin with no ACGT gives 0.0 for all four.
+    For each bin (``base_groups(max_length, cfg.nogroup)``), sum the counts of each base
+    over its positions. Each percentage is ``base / (G+A+T+C) * 100`` (N excluded); a bin
+    with no ACGT gives 0.0 for all four.
 
-    Status uses the largest ``|G - C|`` or ``|A - T|`` over all bins. ``"fail"`` if
-    it is > ``sequence.error``; ``"warn"`` if > ``sequence.warn``.
+    Returns:
+        result: ``name=NAME``, ``columns=COLUMNS``. One row per bin; ``Base`` is a group
+        label, ``G``/``A``/``T``/``C`` are floats.
+
+        ``status`` uses the largest ``|G - C|`` or ``|A - T|`` over all bins. ``"fail"``
+        if it is > ``sequence.error``; ``"warn"`` if > ``sequence.warn``.
     """
     raise NotImplementedError

@@ -15,6 +15,12 @@ def format_value(v: object) -> str:
       Python's ``repr`` agrees except for exponents: Java writes ``1.0E-5`` where Python
       writes ``1e-05``, and Java switches to exponent form below 1e-3 and at or above 1e7.
     * ``int`` -> ``str(v)``; ``str`` unchanged.
+
+    Args:
+        v: A table cell.
+
+    Returns:
+        text: The cell as FastQC would print it.
     """
     raise NotImplementedError
 
@@ -33,13 +39,27 @@ def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT
 
     For each module: ``>>{name}\\t{status}``, then one ``#{key}\\t{value}`` line per
     ``extra`` item, then ``#`` + tab-joined columns, then the rows (tab-joined,
-    via :func:`format_value`), then ``>>END_MODULE``. Lines end with ``\\n``,
-    including the last.
+    via :func:`format_value`), then ``>>END_MODULE``.
+
+    Args:
+        results: Module results in output order.
+        version: Written after ``##FastQC``.
+
+    Returns:
+        text: The whole file. Every line ends with ``\\n``, including the last.
     """
     raise NotImplementedError
 
 
 def render_summary(results: list[ModuleResult], filename: str) -> str:
-    """Render ``summary.txt``: one ``{STATUS}\\t{module name}\\t{filename}`` line per module,
-    where STATUS is upper-case PASS/WARN/FAIL. Every line ends with ``\\n``."""
+    """Render ``summary.txt``.
+
+    Args:
+        results: Module results in output order.
+        filename: Input file name, written as the third column.
+
+    Returns:
+        text: One ``{STATUS}\\t{module name}\\t{filename}`` line per module, where STATUS is
+        upper-case PASS/WARN/FAIL. Every line ends with ``\\n``.
+    """
     raise NotImplementedError
