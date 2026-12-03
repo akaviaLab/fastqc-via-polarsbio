@@ -2,65 +2,49 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+import copy
 from importlib.resources import files
 from pathlib import Path
 
 #: ``Limits[module][level] -> value``; levels are ``"warn"``, ``"error"``, ``"ignore"``.
-Limits = dict[str, dict[str, float]]
+Limits = dict[str, dict[str, float | bool]]
 
 DEFAULT_LIMITS_FILE = files("fastqc_pb") / "data" / "limits.txt"
 
 #: FastQC 0.12.1 defaults (same values as ``data/limits.txt``).
 DEFAULT_LIMITS: Limits = {
-    "duplication": {"ignore": 0, "warn": 70, "error": 50},
-    "kmer": {"ignore": 1, "warn": 2, "error": 5},
-    "n_content": {"ignore": 0, "warn": 5, "error": 20},
-    "overrepresented": {"ignore": 0, "warn": 0.1, "error": 1},
-    "quality_base": {"ignore": 0},
+    "duplication": {"ignore": False, "warn": 70, "error": 50},
+    "kmer": {"ignore": True, "warn": 2, "error": 5},
+    "n_content": {"ignore": False, "warn": 5, "error": 20},
+    "overrepresented": {"ignore": False, "warn": 0.1, "error": 1},
+    "quality_base": {"ignore": False},
     "quality_base_lower": {"warn": 10, "error": 5},
     "quality_base_median": {"warn": 25, "error": 20},
-    "sequence": {"ignore": 0, "warn": 10, "error": 20},
-    "gc_sequence": {"ignore": 0, "warn": 15, "error": 30},
-    "quality_sequence": {"ignore": 0, "warn": 27, "error": 20},
-    "tile": {"ignore": 0, "warn": 5, "error": 10},
-    "sequence_length": {"ignore": 0, "warn": 1, "error": 1},
-    "adapter": {"ignore": 0, "warn": 5, "error": 10},
+    "sequence": {"ignore": False, "warn": 10, "error": 20},
+    "gc_sequence": {"ignore": False, "warn": 15, "error": 30},
+    "quality_sequence": {"ignore": False, "warn": 27, "error": 20},
+    "tile": {"ignore": False, "warn": 5, "error": 10},
+    "sequence_length": {"ignore": False, "warn": 1, "error": 1},
+    "adapter": {"ignore": False, "warn": 5, "error": 10},
 }
 
 
-def parse_limits(text: str) -> Limits:
-    """Parse limits-file text.
+def load_limits(file_limit_path: str | Path | None = None) -> Limits:
+    """Load the limits to use for a run.
 
-    Each non-blank line not starting with ``#`` is ``module<WS>level<WS>value``
-    (any run of whitespace separates fields). Values are floats.
+    Start from a deep copy of :data:`DEFAULT_LIMITS`; if ``file_limit_path`` is given,
+    parse it and override only the entries it contains (a user file may set a single
+    threshold, leaving the module's other levels at their defaults).
 
-    Parameters
-    ----------
-    text : str
-        Contents of a limits file.
-
-    Returns
-    -------
-    limits : Limits
-        Only the entries present in ``text``, e.g. ``{"adapter": {"warn": 3.0}}``.
-
-    Raises
-    ------
-    ValueError
-        A malformed line, or a level other than warn/error/ignore.
-    """
-    raise NotImplementedError
-
-
-def load_limits(path: str | Path | None = None) -> Limits:
-    """The limits to use for a run.
-
-    Start from a deep copy of :data:`DEFAULT_LIMITS`; if ``path`` is given, parse it and
-    override only the entries it contains (a user file may set a single threshold).
+    File format: each non-blank line not starting with ``#`` is
+    ``module<WS>level<WS>value`` (any run of whitespace separates fields). ``warn`` and
+    ``error`` values are floats; ``ignore`` is a flag stored as ``bool``, written in the
+    file as ``0``/``1`` (any number; non-zero means ``True``).
 
     Parameters
     ----------
-    path : str or Path, optional
+    file_limit_path : str or Path, optional
         A user limits file (FastQC ``--limits``), or ``None`` for the defaults only.
 
     Returns
@@ -71,11 +55,33 @@ def load_limits(path: str | Path | None = None) -> Limits:
     Raises
     ------
     FileNotFoundError
-        ``path`` does not exist.
+        ``file_limit_path`` does not exist.
     ValueError
-        Propagated from :func:`parse_limits`.
+        A malformed line (not exactly three fields, or a non-numeric value), a level
+        other than warn/error/ignore, or a key that isn't in the DEFAULT_LIMITS.
     """
-    raise NotImplementedError
+    modified_limits = defaultdict(dict)
+    if file_limit_path:
+        with Path(file_limit_path).open('r') as limit_fh:
+            for line in limit_fh:
+                line = line.rstrip()
+                if not len(line) or line[0] == "#":
+                    continue
+                [key, level, value] = line.split()
+                if key not in DEFAULT_LIMITS:
+                    msg = f"Given a key not in default limits: {key}"
+                    raise ValueError(msg)
+                if level not in ["warn", "ignore", "error"]:
+                    msg = f"Level not in warn/ignore/error: {level}"
+                    raise ValueError(msg)
+                value = float(value) # To throw a ValueError if wrong value
+                if level == "ignore":
+                    value = bool(value)
+                modified_limits[key][level] = value
+    limits = copy.deepcopy(DEFAULT_LIMITS)
+    for k, v in modified_limits.items():
+        limits[k].update(v)
+    return limits
 
 
 def is_ignored(limits: Limits, module_key: str) -> bool:
