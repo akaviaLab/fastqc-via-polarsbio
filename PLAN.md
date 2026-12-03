@@ -43,7 +43,7 @@ src/fastqc_pb/
   aggregate.py         @dataclass Tables(...6 tables above..., total_reads, filename, encoding)
                        compute_tables(lf, cfg, adapters) -> Tables ; merge_tables(a, b) -> Tables
   grouping.py          base_groups(max_len: int, nogroup: bool) -> list[tuple[int, int]]   # FastQC's exact bins
-  limits.py            DEFAULT_LIMITS: dict ; load_limits(path|None) -> dict
+  limits.py            DEFAULT_LIMITS: dict ; load_limits(path|None) -> dict (parses the file itself)
   adapters.py          load_adapters(path|None) -> list[Adapter(name, seq)] ; load_contaminants(path|None)
   modules/__init__.py  MODULE_ORDER (FastQC order) ; run_all(tables, cfg) -> list[ModuleResult]
   modules/{basic_stats, per_base_quality, per_tile_quality, per_seq_quality, per_base_content,

@@ -19,7 +19,6 @@ from fastqc_pb.limits import (
     DEFAULT_LIMITS_FILE,
     is_ignored,
     load_limits,
-    parse_limits,
 )
 
 
@@ -38,21 +37,31 @@ needs_fastqc = pytest.mark.skipif(fastqc_config_dir() is None, reason="FastQC no
 
 # ---------------------------------------------------------------- limits
 def test_bundled_limits_file_equals_defaults() -> None:
-    assert parse_limits(DEFAULT_LIMITS_FILE.read_text()) == DEFAULT_LIMITS
+    assert load_limits(str(DEFAULT_LIMITS_FILE)) == DEFAULT_LIMITS
 
 
 @needs_fastqc
 def test_defaults_equal_fastqc_limits() -> None:
-    assert parse_limits((fastqc_config_dir() / "limits.txt").read_text()) == DEFAULT_LIMITS
+    assert load_limits(fastqc_config_dir() / "limits.txt") == DEFAULT_LIMITS
 
 
-def test_parse_limits_formats() -> None:
-    text = "# comment\n\nadapter\twarn\t3\nduplication  error  40.5\n  \nkmer\tignore\t0\n"
-    assert parse_limits(text) == {
-        "adapter": {"warn": 3.0},
-        "duplication": {"error": 40.5},
-        "kmer": {"ignore": 0.0},
-    }
+def test_load_limits_formats(tmp_path) -> None:
+    p = tmp_path / "limits.txt"
+    p.write_text("# comment\n\nadapter\twarn\t3\nduplication  error  40.5\n  \nkmer\tignore\t0\n")
+    lim = load_limits(p)
+    assert lim["adapter"] == {"ignore": False, "warn": 3.0, "error": 10}
+    assert lim["duplication"] == {"ignore": False, "warn": 70, "error": 40.5}
+    assert lim["kmer"] == {"ignore": False, "warn": 2, "error": 5}
+    assert lim["kmer"]["ignore"] is False
+    assert lim["n_content"] == DEFAULT_LIMITS["n_content"]
+
+
+def test_load_limits_ignore_is_bool(tmp_path) -> None:
+    p = tmp_path / "limits.txt"
+    p.write_text("adapter\tignore\t1\nkmer\tignore\t0\n")
+    lim = load_limits(p)
+    assert lim["adapter"]["ignore"] is True
+    assert lim["kmer"]["ignore"] is False
 
 
 @pytest.mark.parametrize(
@@ -65,9 +74,11 @@ def test_parse_limits_formats() -> None:
         "adaptar warn five\n",
     ],
 )
-def test_parse_limits_rejects(bad) -> None:
+def test_load_limits_rejects(tmp_path, bad) -> None:
+    p = tmp_path / "limits.txt"
+    p.write_text(bad)
     with pytest.raises(ValueError):
-        parse_limits(bad)
+        load_limits(p)
 
 
 def test_load_limits_defaults_are_a_copy() -> None:
@@ -83,7 +94,7 @@ def test_load_limits_override_merges(tmp_path) -> None:
     p.write_text("adapter\twarn\t2\nkmer\tignore\t0\n")
     lim = load_limits(p)
     assert lim["adapter"] == {"ignore": False, "warn": 2.0, "error": 10}
-    assert lim["kmer"]["ignore"] == 0
+    assert lim["kmer"]["ignore"] is False
     assert lim["duplication"] == DEFAULT_LIMITS["duplication"]
     assert load_limits(str(p)) == lim
 
