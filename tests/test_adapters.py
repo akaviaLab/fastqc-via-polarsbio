@@ -32,13 +32,13 @@ def test_default_adapters() -> None:
 
 @needs_fastqc
 def test_default_adapters_equal_fastqc_list() -> None:
-    fastqc = parse_named_sequences((fastqc_config_dir() / "adapter_list.txt").read_text())
+    fastqc = parse_named_sequences((fastqc_config_dir() / "adapter_list.txt").read_text())  # pyright: ignore[reportOptionalOperand]
     assert fastqc == read_named_sequences(DEFAULT_ADAPTERS_FILE)
 
 
 @needs_fastqc
 def test_parse_fastqc_contaminant_list() -> None:
-    contaminants = read_named_sequences(fastqc_config_dir() / "contaminant_list.txt")
+    contaminants = read_named_sequences(fastqc_config_dir() / "contaminant_list.txt")  # pyright: ignore[reportOptionalOperand]
     assert len(contaminants) > 100
     assert all(c.name and c.seq == c.seq.upper() for c in contaminants)
 
