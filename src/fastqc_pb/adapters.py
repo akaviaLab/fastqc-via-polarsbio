@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from importlib.resources import files
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from importlib.resources.abc import Traversable
 
 DEFAULT_ADAPTERS_FILE = files("fastqc_pb") / "data" / "adapters.tsv"
 DEFAULT_CONTAMINANTS_FILE = files("fastqc_pb") / "data" / "contaminants.tsv"
@@ -59,37 +60,25 @@ def parse_named_sequences(text: str) -> list[Adapter]:
     raise NotImplementedError
 
 
-def load_adapters(path: str | Path | None = None) -> list[Adapter]:
-    """Load the adapters searched by Adapter Content.
+def read_named_sequences(source: str | Path | Traversable) -> list[Adapter]:
+    """Read and parse an adapter or contaminant file.
+
+    Callers pick the default themselves, e.g.
+    ``read_named_sequences(cfg.adapters_path or DEFAULT_ADAPTERS_FILE)``.
 
     Parameters
     ----------
-    path : str or Path, optional
-        A user file (FastQC ``--adapters``), or ``None`` for the bundled
-        ``data/adapters.tsv``.
+    source : str, Path or Traversable
+        A user file (FastQC ``--adapters`` / ``--contaminants``), or a bundled
+        resource such as :data:`DEFAULT_ADAPTERS_FILE` or
+        :data:`DEFAULT_CONTAMINANTS_FILE`.
 
     Returns
     -------
-    adapters : list of Adapter
-        The adapters, in file order.
+    sequences : list of Adapter
+        The parsed entries, in file order (see :func:`parse_named_sequences`).
 
     """
-    raise NotImplementedError
-
-
-def load_contaminants(path: str | Path | None = None) -> list[Adapter]:
-    """Load the contaminants used for Overrepresented sequences' "Possible Source".
-
-    Parameters
-    ----------
-    path : str or Path, optional
-        A user file (FastQC ``--contaminants``), or ``None`` for the bundled
-        ``data/contaminants.tsv``.
-
-    Returns
-    -------
-    contaminants : list of Adapter
-        The contaminants, in file order.
-
-    """
-    raise NotImplementedError
+    if isinstance(source, str):
+        source = Path(source)
+    return parse_named_sequences(source.read_text())

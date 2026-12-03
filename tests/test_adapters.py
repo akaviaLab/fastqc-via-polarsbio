@@ -5,10 +5,11 @@ from __future__ import annotations
 import pytest
 
 from fastqc_pb.adapters import (
+    DEFAULT_ADAPTERS_FILE,
+    DEFAULT_CONTAMINANTS_FILE,
     Adapter,
-    load_adapters,
-    load_contaminants,
     parse_named_sequences,
+    read_named_sequences,
 )
 from helpers.fastqc_install import fastqc_config_dir, needs_fastqc
 
@@ -23,7 +24,7 @@ FASTQC_ADAPTER_NAMES = [
 
 
 def test_default_adapters() -> None:
-    adapters = load_adapters()
+    adapters = read_named_sequences(DEFAULT_ADAPTERS_FILE)
     assert [a.name for a in adapters] == FASTQC_ADAPTER_NAMES
     assert adapters[0] == Adapter("Illumina Universal Adapter", "AGATCGGAAGAG")
     assert all(len(a.seq) == 12 for a in adapters)
@@ -32,18 +33,18 @@ def test_default_adapters() -> None:
 @needs_fastqc
 def test_default_adapters_equal_fastqc_list() -> None:
     fastqc = parse_named_sequences((fastqc_config_dir() / "adapter_list.txt").read_text())
-    assert fastqc == load_adapters()
+    assert fastqc == read_named_sequences(DEFAULT_ADAPTERS_FILE)
 
 
 @needs_fastqc
 def test_parse_fastqc_contaminant_list() -> None:
-    contaminants = load_contaminants(fastqc_config_dir() / "contaminant_list.txt")
+    contaminants = read_named_sequences(fastqc_config_dir() / "contaminant_list.txt")
     assert len(contaminants) > 100
     assert all(c.name and c.seq == c.seq.upper() for c in contaminants)
 
 
 def test_default_contaminants() -> None:
-    contaminants = load_contaminants()
+    contaminants = read_named_sequences(DEFAULT_CONTAMINANTS_FILE)
     assert contaminants
     assert all(set(c.seq) <= set("ACGTN") for c in contaminants)
 
@@ -61,8 +62,8 @@ def test_parse_named_sequences_rejects_single_field() -> None:
         parse_named_sequences("OnlyAName\n")
 
 
-def test_load_adapters_custom(tmp_path) -> None:
+def test_read_named_sequences_custom(tmp_path) -> None:
     p = tmp_path / "ad.txt"
     p.write_text("A1\tAAAACCCCGGGG\nA2\tTTTT\n")
-    assert load_adapters(p) == [Adapter("A1", "AAAACCCCGGGG"), Adapter("A2", "TTTT")]
-    assert load_adapters(str(p)) == load_adapters(p)
+    assert read_named_sequences(p) == [Adapter("A1", "AAAACCCCGGGG"), Adapter("A2", "TTTT")]
+    assert read_named_sequences(str(p)) == read_named_sequences(p)

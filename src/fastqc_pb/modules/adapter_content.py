@@ -21,8 +21,9 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     -------
     result : ModuleResult
         ``name=NAME``. ``columns`` is ``["Position", *adapter names in list order]``
-        (adapters from ``load_adapters(cfg.adapters_path)``; ``adapter_pos`` holds the same
-        names). One row per bin; ``Position`` is a group label, the rest are floats.
+        (adapters from ``read_named_sequences(cfg.adapters_path or DEFAULT_ADAPTERS_FILE)``;
+        ``adapter_pos`` holds the same names). One row per bin; ``Position`` is a group label,
+        the rest are floats.
 
         ``status``: ``"fail"`` if any value is > ``adapter.error``; ``"warn"`` if >
         ``adapter.warn``.
