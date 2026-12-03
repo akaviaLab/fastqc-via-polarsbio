@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 import copy
 from importlib.resources import files
 from pathlib import Path
@@ -11,6 +10,9 @@ from pathlib import Path
 Limits = dict[str, dict[str, float | bool]]
 
 DEFAULT_LIMITS_FILE = files("fastqc_pb") / "data" / "limits.txt"
+
+#: Valid values for the second field of a limits line.
+LEVELS = ("warn", "error", "ignore")
 
 #: FastQC 0.12.1 defaults (same values as ``data/limits.txt``).
 DEFAULT_LIMITS: Limits = {
@@ -58,29 +60,34 @@ def load_limits(file_limit_path: str | Path | None = None) -> Limits:
         ``file_limit_path`` does not exist.
     ValueError
         A malformed line (not exactly three fields, or a non-numeric value), a level
-        other than warn/error/ignore, or a key that isn't in the DEFAULT_LIMITS.
+        other than warn/error/ignore, or a key that isn't in :data:`DEFAULT_LIMITS`.
     """
-    modified_limits = defaultdict(dict)
-    if file_limit_path:
-        with Path(file_limit_path).open('r') as limit_fh:
-            for line in limit_fh:
-                line = line.rstrip()
-                if not len(line) or line[0] == "#":
-                    continue
-                [key, level, value] = line.split()
-                if key not in DEFAULT_LIMITS:
-                    msg = f"Given a key not in default limits: {key}"
-                    raise ValueError(msg)
-                if level not in ["warn", "ignore", "error"]:
-                    msg = f"Level not in warn/ignore/error: {level}"
-                    raise ValueError(msg)
-                value = float(value) # To throw a ValueError if wrong value
-                if level == "ignore":
-                    value = bool(value)
-                modified_limits[key][level] = value
     limits = copy.deepcopy(DEFAULT_LIMITS)
-    for k, v in modified_limits.items():
-        limits[k].update(v)
+    if file_limit_path is None:
+        return limits
+    with Path(file_limit_path).open() as limit_fh:
+        for line_no, raw in enumerate(limit_fh, 1):
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            where = f"{file_limit_path}:{line_no}"
+            fields = line.split()
+            if len(fields) != 3:
+                msg = f"{where}: expected 3 fields (module level value), got {line!r}"
+                raise ValueError(msg)
+            key, level, raw_value = fields
+            if key not in DEFAULT_LIMITS:
+                msg = f"{where}: unknown module {key!r}"
+                raise ValueError(msg)
+            if level not in LEVELS:
+                msg = f"{where}: level must be one of {', '.join(LEVELS)}, not {level!r}"
+                raise ValueError(msg)
+            try:
+                value = float(raw_value)
+            except ValueError:
+                msg = f"{where}: value {raw_value!r} is not a number"
+                raise ValueError(msg) from None
+            limits[key][level] = bool(value) if level == "ignore" else value
     return limits
 
 
