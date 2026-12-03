@@ -7,26 +7,27 @@ import re
 import pytest
 
 from fastqc_pb.report.html import render_html
+from fastqc_pb.types import ModuleResult
 from helpers.golden_results import results_from_report
 
 NFCORE_ROW = "<tr><td>File type</td><td>Conventional base calls</td></tr>"
 
 
 @pytest.fixture(scope="module", params=["illumina_tiles", "uniform_q30", "overrepresented"])
-def report(request):
+def report(request) -> tuple[list[ModuleResult], str]:
     from conftest import load_golden
 
     results = results_from_report(load_golden(request.param))
     return results, render_html(results, f"{request.param}.fastq")
 
 
-def test_is_html_document(report):
+def test_is_html_document(report) -> None:
     _, html = report
     assert re.match(r"\s*<!doctype html", html, re.I)
     assert "</html>" in html.lower()
 
 
-def test_self_contained(report):
+def test_self_contained(report) -> None:
     _, html = report
     # every src=/href= is a local anchor or inline data
     for attr in re.findall(r"""(?:src|href)\s*=\s*["']([^"']*)["']""", html, re.I):
@@ -36,11 +37,11 @@ def test_self_contained(report):
     assert "url(http" not in html
 
 
-def test_nfcore_file_type_row(report):
+def test_nfcore_file_type_row(report) -> None:
     assert NFCORE_ROW in report[1]
 
 
-def test_section_per_module_with_status(report):
+def test_section_per_module_with_status(report) -> None:
     results, html = report
     for i, r in enumerate(results):
         m = re.search(rf'<section[^>]*id="M{i}"[^>]*>(.*?)</section>', html, re.S)
@@ -51,7 +52,7 @@ def test_section_per_module_with_status(report):
         assert f'href="#M{i}"' in html
 
 
-def test_plots(report):
+def test_plots(report) -> None:
     results, html = report
     plots = len(re.findall(r"<svg\b", html)) + html.count("data:image/png;base64,")
     plotted = [
@@ -60,7 +61,7 @@ def test_plots(report):
     assert plots >= len(plotted)
 
 
-def test_filename_shown_and_escaped():
+def test_filename_shown_and_escaped() -> None:
     from conftest import load_golden
 
     results = results_from_report(load_golden("uniform_q30"))

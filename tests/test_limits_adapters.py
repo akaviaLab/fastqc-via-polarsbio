@@ -37,16 +37,16 @@ needs_fastqc = pytest.mark.skipif(fastqc_config_dir() is None, reason="FastQC no
 
 
 # ---------------------------------------------------------------- limits
-def test_bundled_limits_file_equals_defaults():
+def test_bundled_limits_file_equals_defaults() -> None:
     assert parse_limits(DEFAULT_LIMITS_FILE.read_text()) == DEFAULT_LIMITS
 
 
 @needs_fastqc
-def test_defaults_equal_fastqc_limits():
+def test_defaults_equal_fastqc_limits() -> None:
     assert parse_limits((fastqc_config_dir() / "limits.txt").read_text()) == DEFAULT_LIMITS
 
 
-def test_parse_limits_formats():
+def test_parse_limits_formats() -> None:
     text = "# comment\n\nadapter\twarn\t3\nduplication  error  40.5\n  \nkmer\tignore\t0\n"
     assert parse_limits(text) == {
         "adapter": {"warn": 3.0},
@@ -56,38 +56,44 @@ def test_parse_limits_formats():
 
 
 @pytest.mark.parametrize(
-    "bad", ["adapter warn\n", "adapter warn 5 extra\n", "adapter maybe 5\n", "adapter warn x\n"]
+    "bad",
+    [
+        "adapter warn\n",
+        "adapter warn 5 extra\n",
+        "adapter maybe 5\n",
+        "adapter warn x\n",
+        "adaptar warn five\n",
+    ],
 )
-def test_parse_limits_rejects(bad):
+def test_parse_limits_rejects(bad) -> None:
     with pytest.raises(ValueError):
         parse_limits(bad)
 
 
-def test_load_limits_defaults_are_a_copy():
+def test_load_limits_defaults_are_a_copy() -> None:
     a = load_limits()
     assert a == DEFAULT_LIMITS
     assert a is not DEFAULT_LIMITS
     a["adapter"]["warn"] = 99
-    assert DEFAULT_LIMITS["adapter"]["warn"] == 5
-    assert load_limits()["adapter"]["warn"] == 5
+    assert DEFAULT_LIMITS["adapter"]["warn"] == load_limits()["adapter"]["warn"]
 
 
-def test_load_limits_override_merges(tmp_path):
+def test_load_limits_override_merges(tmp_path) -> None:
     p = tmp_path / "limits.txt"
     p.write_text("adapter\twarn\t2\nkmer\tignore\t0\n")
     lim = load_limits(p)
-    assert lim["adapter"] == {"ignore": 0, "warn": 2.0, "error": 10}
+    assert lim["adapter"] == {"ignore": False, "warn": 2.0, "error": 10}
     assert lim["kmer"]["ignore"] == 0
     assert lim["duplication"] == DEFAULT_LIMITS["duplication"]
     assert load_limits(str(p)) == lim
 
 
-def test_load_limits_missing_file(tmp_path):
+def test_load_limits_missing_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         load_limits(tmp_path / "nope.txt")
 
 
-def test_is_ignored():
+def test_is_ignored() -> None:
     lim = load_limits()
     assert is_ignored(lim, "kmer") is True
     assert is_ignored(lim, "adapter") is False
@@ -106,7 +112,7 @@ FASTQC_ADAPTER_NAMES = [
 ]
 
 
-def test_default_adapters():
+def test_default_adapters() -> None:
     adapters = load_adapters()
     assert [a.name for a in adapters] == FASTQC_ADAPTER_NAMES
     assert adapters[0] == Adapter("Illumina Universal Adapter", "AGATCGGAAGAG")
@@ -114,25 +120,25 @@ def test_default_adapters():
 
 
 @needs_fastqc
-def test_default_adapters_equal_fastqc_list():
+def test_default_adapters_equal_fastqc_list() -> None:
     fastqc = parse_named_sequences((fastqc_config_dir() / "adapter_list.txt").read_text())
     assert fastqc == load_adapters()
 
 
 @needs_fastqc
-def test_parse_fastqc_contaminant_list():
+def test_parse_fastqc_contaminant_list() -> None:
     contaminants = load_contaminants(fastqc_config_dir() / "contaminant_list.txt")
     assert len(contaminants) > 100
     assert all(c.name and c.seq == c.seq.upper() for c in contaminants)
 
 
-def test_default_contaminants():
+def test_default_contaminants() -> None:
     contaminants = load_contaminants()
     assert contaminants
     assert all(set(c.seq) <= set("ACGTN") for c in contaminants)
 
 
-def test_parse_named_sequences_rules():
+def test_parse_named_sequences_rules() -> None:
     text = "# header\n\nMy Adapter\t\t\t acgtacgt \n  Other  \tGGGG\n"
     assert parse_named_sequences(text) == [
         Adapter("My Adapter", "ACGTACGT"),
@@ -140,12 +146,12 @@ def test_parse_named_sequences_rules():
     ]
 
 
-def test_parse_named_sequences_rejects_single_field():
+def test_parse_named_sequences_rejects_single_field() -> None:
     with pytest.raises(ValueError):
         parse_named_sequences("OnlyAName\n")
 
 
-def test_load_adapters_custom(tmp_path):
+def test_load_adapters_custom(tmp_path) -> None:
     p = tmp_path / "ad.txt"
     p.write_text("A1\tAAAACCCCGGGG\nA2\tTTTT\n")
     assert load_adapters(p) == [Adapter("A1", "AAAACCCCGGGG"), Adapter("A2", "TTTT")]

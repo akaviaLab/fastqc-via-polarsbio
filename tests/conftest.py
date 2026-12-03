@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import importlib.util
 import shutil
+from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
+from fastqc_pb.limits import Limits
 from helpers.fastq import Read, write_bam, write_fastq
 from helpers.fastqc_parser import ParsedReport, parse_fastqc_data
 from helpers.reference import default_limits
@@ -36,7 +39,7 @@ NFCORE_FILES = [
 ]
 
 
-def _load_fetch_module():
+def _load_fetch_module() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "fetch_nfcore_data", REPO_ROOT / "scripts" / "fetch_nfcore_data.py"
     )
@@ -84,13 +87,13 @@ def load_golden(stem: str) -> ParsedReport:
 
 
 @pytest.fixture
-def golden():
+def golden() -> Callable[[str], ParsedReport]:
     """``golden(stem) -> ParsedReport`` for FastQC's output on that input."""
     return load_golden
 
 
 @pytest.fixture
-def write_reads(tmp_path):
+def write_reads(tmp_path) -> Callable[..., Path]:
     """Factory: ``write_reads(reads, name="reads.fastq", compress=None) -> Path``.
 
     ``name`` ending in ``.bam`` writes BAM (reads as stored, see ``helpers.fastq.write_bam``).
@@ -107,7 +110,7 @@ def write_reads(tmp_path):
 
 
 @pytest.fixture
-def limits():
+def limits() -> Limits:
     """A fresh, mutable copy of the default limits."""
     return default_limits()
 

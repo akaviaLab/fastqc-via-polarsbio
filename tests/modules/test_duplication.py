@@ -30,7 +30,7 @@ LABELS = [
 ]
 
 
-def reads_from(seqs):
+def reads_from(seqs) -> list[Read]:
     return [Read(f"r{i}", s, phred(30, len(s))) for i, s in enumerate(seqs)]
 
 
@@ -55,18 +55,18 @@ def reads_from(seqs):
         (10**6, 15),
     ],
 )
-def test_level_slot(level, slot):
+def test_level_slot(level, slot) -> None:
     assert duplication.level_slot(level) == slot
 
 
-def test_corrected_count():
+def test_corrected_count() -> None:
     assert duplication.corrected_count(10, 10, 2, 3) == 3  # limit never reached
     assert duplication.corrected_count(90, 100, 2, 20) == 20  # 100 - 20 < 90
     # p_not = prod_{i<10} (98-i)/(100-i) = (90*89)/(100*99); 3 / (1 - p_not)
     assert duplication.corrected_count(10, 100, 2, 3) == pytest.approx(3 * 9900 / 1890)
 
 
-def test_duplicates_fixture_exact():
+def test_duplicates_fixture_exact() -> None:
     res = run_module(duplication, duplicates())  # 50x1, 20x2, 10x5, 2x20; 180 reads, 82 distinct
     assert res.name == "Sequence Duplication Levels"
     assert res.columns == ["Duplication Level", "Percentage of total"]
@@ -91,13 +91,13 @@ def distinct(n: int, start: int = 0) -> list[str]:
         (distinct(30) + [s for s in distinct(35, start=30) for _ in range(2)], "warn", 65.0),
     ],
 )
-def test_status(seqs, status, dedup):
+def test_status(seqs, status, dedup) -> None:
     res = run_module(duplication, reads_from(seqs))
     assert res.extra["Total Deduplicated Percentage"] == pytest.approx(dedup)
     assert res.status == status
 
 
-def test_correction_applied_after_limit():
+def test_correction_applied_after_limit() -> None:
     # limit 2 reached at read 2: AAAA x5 and CCCC x3 tracked, GGGG/TTTT never
     seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "AAAA", "CCCC", "TTTT", "AAAA", "CCCC", "AAAA"]
     res = run_module(duplication, reads_from(seqs), cfg=Config(dup_unique_limit=2))

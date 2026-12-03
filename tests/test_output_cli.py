@@ -14,6 +14,7 @@ import fastqc_pb
 from fastqc_pb.cli import main
 from fastqc_pb.report.fastqc_text import render_fastqc_data, render_summary
 from fastqc_pb.report.output import OutputPaths, output_stem, write_outputs
+from fastqc_pb.types import ModuleResult
 from helpers.fastqc_parser import parse_fastqc_data
 from helpers.golden_results import results_from_report
 
@@ -38,20 +39,20 @@ NFCORE_ROW = "<tr><td>File type</td><td>Conventional base calls</td></tr>"
         ("test.paired_end.sorted.bam", "test.paired_end.sorted"),
     ],
 )
-def test_output_stem(name, stem):
+def test_output_stem(name, stem) -> None:
     assert output_stem(name) == stem
     assert output_stem(Path(name)) == stem
 
 
 # ---------------------------------------------------------------- write_outputs
 @pytest.fixture
-def results():
+def results() -> list[ModuleResult]:
     from conftest import load_golden
 
     return results_from_report(load_golden("illumina_tiles"))
 
 
-def test_write_outputs_layout(results, tmp_path):
+def test_write_outputs_layout(results, tmp_path) -> None:
     out = tmp_path / "new" / "dir"
     paths = write_outputs(results, "data/illumina_tiles.fastq", out)
     assert isinstance(paths, OutputPaths)
@@ -76,13 +77,13 @@ def test_write_outputs_layout(results, tmp_path):
     assert NFCORE_ROW in paths.html.read_text()
 
 
-def test_write_outputs_version(results, tmp_path):
+def test_write_outputs_version(results, tmp_path) -> None:
     paths = write_outputs(results, "x.fastq", tmp_path, version="1.2.3")
     with zipfile.ZipFile(paths.zip) as z:
         assert z.read("x_fastqc/fastqc_data.txt").decode().startswith("##FastQC\t1.2.3\n")
 
 
-def test_write_outputs_overwrites(results, tmp_path):
+def test_write_outputs_overwrites(results, tmp_path) -> None:
     write_outputs(results, "x.fastq", tmp_path)
     results[0].status = "warn"
     paths = write_outputs(results, "x.fastq", tmp_path)
@@ -92,7 +93,7 @@ def test_write_outputs_overwrites(results, tmp_path):
 
 # ---------------------------------------------------------------- cli
 @pytest.fixture
-def inputs(synthetic_dir, tmp_path):
+def inputs(synthetic_dir, tmp_path) -> Path:
     d = tmp_path / "in"
     d.mkdir()
     for name in (
@@ -111,7 +112,7 @@ def read_data(zip_path: Path) -> str:
         return z.read(name).decode()
 
 
-def test_single_file(inputs, tmp_path):
+def test_single_file(inputs, tmp_path) -> None:
     out = tmp_path / "out"
     out.mkdir()
     assert main([str(inputs / "uniform_q30.fastq"), "-o", str(out)]) == 0
@@ -121,12 +122,12 @@ def test_single_file(inputs, tmp_path):
     assert rep.basic("Filename") == "uniform_q30.fastq"
 
 
-def test_default_outdir_is_input_dir(inputs):
+def test_default_outdir_is_input_dir(inputs) -> None:
     assert main([str(inputs / "uniform_q30.fastq")]) == 0
     assert (inputs / "uniform_q30_fastqc.zip").is_file()
 
 
-def test_multiple_files_and_bam(inputs, tmp_path):
+def test_multiple_files_and_bam(inputs, tmp_path) -> None:
     out = tmp_path / "out"
     out.mkdir()
     files = [
@@ -138,7 +139,7 @@ def test_multiple_files_and_bam(inputs, tmp_path):
         assert (out / f"{stem}_fastqc.zip").is_file()
 
 
-def test_missing_file_others_still_processed(inputs, tmp_path, capsys):
+def test_missing_file_others_still_processed(inputs, tmp_path, capsys) -> None:
     out = tmp_path / "out"
     out.mkdir()
     rc = main([str(inputs / "nope.fastq"), str(inputs / "uniform_q30.fastq"), "-o", str(out)])
@@ -147,31 +148,31 @@ def test_missing_file_others_still_processed(inputs, tmp_path, capsys):
     assert (out / "uniform_q30_fastqc.zip").is_file()
 
 
-def test_bad_content_nonzero(tmp_path, capsys):
+def test_bad_content_nonzero(tmp_path, capsys) -> None:
     bad = tmp_path / "bad.fastq"
     bad.write_text("this is not fastq\n")
     assert main([str(bad), "-o", str(tmp_path)]) == 1
     assert "bad.fastq" in capsys.readouterr().err
 
 
-def test_missing_outdir_is_error(inputs, tmp_path):
+def test_missing_outdir_is_error(inputs, tmp_path) -> None:
     assert main([str(inputs / "uniform_q30.fastq"), "-o", str(tmp_path / "missing")]) == 1
 
 
-def test_usage_error_exits_2():
+def test_usage_error_exits_2() -> None:
     with pytest.raises(SystemExit) as exc:
         main([])
     assert exc.value.code == 2
 
 
-def test_version(capsys):
+def test_version(capsys) -> None:
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
     assert fastqc_pb.__version__ in capsys.readouterr().out
 
 
-def test_nogroup(inputs, tmp_path, golden):
+def test_nogroup(inputs, tmp_path, golden) -> None:
     out = tmp_path / "out"
     out.mkdir()
     long = str(inputs / "long_reads_200bp.fastq")
@@ -184,7 +185,7 @@ def test_nogroup(inputs, tmp_path, golden):
     assert len(ungrouped.modules["Per base sequence quality"].rows) == 200
 
 
-def test_format_option(inputs, tmp_path):
+def test_format_option(inputs, tmp_path) -> None:
     odd = tmp_path / "reads.txt"
     shutil.copy(inputs / "uniform_q30.fastq", odd)
     assert main([str(odd), "-o", str(tmp_path)]) == 1  # cannot auto-detect .txt
@@ -192,7 +193,7 @@ def test_format_option(inputs, tmp_path):
     assert (tmp_path / "reads_fastqc.zip").is_file()
 
 
-def test_adapters_option(inputs, tmp_path):
+def test_adapters_option(inputs, tmp_path) -> None:
     ad = tmp_path / "ad.txt"
     ad.write_text("OnlyOne\tACGTACGTACGT\n")
     assert (
@@ -202,7 +203,7 @@ def test_adapters_option(inputs, tmp_path):
     assert rep.modules["Adapter Content"].columns == ["Position", "OnlyOne"]
 
 
-def test_limits_option(inputs, tmp_path):
+def test_limits_option(inputs, tmp_path) -> None:
     lim = tmp_path / "limits.txt"
     lim.write_text("duplication\twarn\t101\nadapter\tignore\t1\n")
     assert main([str(inputs / "uniform_q30.fastq"), "-o", str(tmp_path), "--limits", str(lim)]) == 0
@@ -211,7 +212,7 @@ def test_limits_option(inputs, tmp_path):
     assert "Adapter Content" not in rep.modules
 
 
-def test_contaminants_option(synthetic_dir, tmp_path):
+def test_contaminants_option(synthetic_dir, tmp_path) -> None:
     from helpers.fastq import read_fastq
 
     hot = max(
@@ -230,11 +231,11 @@ def test_contaminants_option(synthetic_dir, tmp_path):
     assert rows[0][3] == "Spike (100% over 50bp)"
 
 
-def test_threads_option(inputs, tmp_path):
+def test_threads_option(inputs, tmp_path) -> None:
     assert main([str(inputs / "uniform_q30.fastq"), "-o", str(tmp_path), "-t", "2"]) == 0
 
 
-def test_console_script(inputs, tmp_path):
+def test_console_script(inputs, tmp_path) -> None:
     exe = Path(sys.executable).with_name("fastqc-pb")
     if not exe.exists():
         pytest.skip("console script not installed (pip install -e .)")

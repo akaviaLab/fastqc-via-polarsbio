@@ -223,7 +223,7 @@ def reference_tables(
             if len(dup) == cfg.dup_unique_limit:
                 count_at_limit = i + 1
 
-    def frame(rows, schema, table):
+    def frame(rows, schema, table) -> pl.DataFrame:
         return canonical(pl.DataFrame(rows, schema=schema, orient="row"), table)
 
     return Tables(

@@ -14,7 +14,7 @@ from helpers.modules import rows, run_module, same
 NaN = float("nan")
 
 
-def approx_rows(got, want):
+def approx_rows(got, want) -> None:
     assert len(got) == len(want)
     for g, w in zip(got, want, strict=True):
         assert g[0] == w[0]
@@ -22,7 +22,7 @@ def approx_rows(got, want):
             assert (math.isnan(a) and math.isnan(b)) or a == pytest.approx(b), (g, w)
 
 
-def test_exact_values_101_reads():
+def test_exact_values_101_reads() -> None:
     reads = [Read(f"r{i}", "ACG", phred([30, 20 if i < 51 else 40, 2])) for i in range(101)]
     res = run_module(per_base_quality, reads)
     assert res.name == "Per base sequence quality"
@@ -47,13 +47,13 @@ def test_exact_values_101_reads():
     assert res.status == "fail"  # median 2 < 20
 
 
-def test_percentiles_nan_at_or_below_100_bases():
+def test_percentiles_nan_at_or_below_100_bases() -> None:
     res = run_module(per_base_quality, same("ACG", 2, 100))
     approx_rows(rows(res), [(str(p), 2.0, NaN, NaN, NaN, NaN, NaN) for p in (1, 2, 3)])
     assert res.status == "pass"  # NaN quartiles/medians are skipped
 
 
-def test_positions_with_few_bases_are_nan():
+def test_positions_with_few_bases_are_nan() -> None:
     reads = same("ACG", 30, 101) + same("ACGTA", 20, 50, prefix="s")
     got = rows(run_module(per_base_quality, reads))
     assert got[2][2] == pytest.approx(30.0)  # position 3: 151 bases (50 x Q20, 101 x Q30)
@@ -61,7 +61,7 @@ def test_positions_with_few_bases_are_nan():
     assert math.isnan(got[4][2])
 
 
-def test_bin_averages_positions_and_percentiles_only_over_large_positions():
+def test_bin_averages_positions_and_percentiles_only_over_large_positions() -> None:
     # max_len 79 -> interval 2 -> last bin "78-79"; position 79 has only 10 bases
     q78 = [30] * 78
     reads = [Read(f"a{i}", "A" * 78, phred(q78)) for i in range(101)]
@@ -72,7 +72,7 @@ def test_bin_averages_positions_and_percentiles_only_over_large_positions():
     assert last[2] == pytest.approx(30.0)  # median from position 78 only
 
 
-def test_grouping_averages():
+def test_grouping_averages() -> None:
     q = [30] * 80
     q[9] = 20  # position 10; position 11 stays 30
     res = run_module(per_base_quality, [Read(f"r{i}", "A" * 80, phred(q)) for i in range(101)])
@@ -83,12 +83,12 @@ def test_grouping_averages():
     assert got[-1][0] == "80"
 
 
-def test_nogroup():
+def test_nogroup() -> None:
     reads = same("A" * 80, 30, 101)
     assert len(rows(run_module(per_base_quality, reads, cfg=Config(nogroup=True)))) == 80
 
 
-def test_phred64_offset():
+def test_phred64_offset() -> None:
     res = run_module(per_base_quality, [Read(f"r{i}", "ACG", "hhh") for i in range(101)])
     assert rows(res)[0][1:] == pytest.approx((40.0,) * 6)
 
@@ -105,11 +105,11 @@ def test_phred64_offset():
         ([(4, 30), (30, 71)], "fail"),
     ],
 )
-def test_status_boundaries(spec, status):
+def test_status_boundaries(spec, status) -> None:
     reads = [r for q, n in spec for r in same("A", q, n, prefix=f"q{q}_")]
     assert run_module(per_base_quality, reads).status == status
 
 
-def test_custom_limits(limits):
+def test_custom_limits(limits) -> None:
     limits["quality_base_median"]["warn"] = 31
     assert run_module(per_base_quality, same("A", 30, 101), limits=limits).status == "warn"

@@ -30,23 +30,23 @@ def format_value(v: object) -> str:
 
 
 def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT_VERSION) -> str:
-    """Render ``fastqc_data.txt``::
+    r"""Render ``fastqc_data.txt``::
 
-        ##FastQC\\t0.12.1
-        >>Basic Statistics\\tpass
-        #Measure\\tValue
-        Filename\\tx.fq
+        ##FastQC\t0.12.1
+        >>Basic Statistics\tpass
+        #Measure\tValue
+        Filename\tx.fq
         ...
         >>END_MODULE
-        >>Per base sequence quality\\tpass
+        >>Per base sequence quality\tpass
         ...
 
-    For each module: ``>>{name}\\t{status}``, then one ``#{key}\\t{value}`` line per
+    For each module: ``>>{name}\t{status}``, then one ``#{key}\t{value}`` line per
     ``extra`` item, then ``#`` + tab-joined columns, then the rows (tab-joined,
     via :func:`format_value`), then ``>>END_MODULE``.
 
     A module whose table has **no rows** gets no ``#`` column line (FastQC writes just
-    ``>>Overrepresented sequences\\tpass`` then ``>>END_MODULE`` when nothing is
+    ``>>Overrepresented sequences\tpass`` then ``>>END_MODULE`` when nothing is
     overrepresented).
 
     Parameters
@@ -59,13 +59,13 @@ def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT
     Returns
     -------
     text : str
-        The whole file. Every line ends with ``\\n``, including the last.
+        The whole file. Every line ends with ``\n``, including the last.
     """
     raise NotImplementedError
 
 
 def render_summary(results: list[ModuleResult], filename: str) -> str:
-    """Render ``summary.txt``.
+    r"""Render ``summary.txt``.
 
     Parameters
     ----------
@@ -77,7 +77,7 @@ def render_summary(results: list[ModuleResult], filename: str) -> str:
     Returns
     -------
     text : str
-        One ``{STATUS}\\t{module name}\\t{filename}`` line per module, where STATUS is
-        upper-case PASS/WARN/FAIL. Every line ends with ``\\n``.
+        One ``{STATUS}\t{module name}\t{filename}`` line per module, where STATUS is
+        upper-case PASS/WARN/FAIL. Every line ends with ``\n``.
     """
     raise NotImplementedError

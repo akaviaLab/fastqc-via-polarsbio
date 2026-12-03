@@ -23,6 +23,7 @@ class Adapter:
         Display name, e.g. ``"Illumina Universal Adapter"`` (an Adapter Content column).
     seq : str
         The sequence, uppercase.
+
     """
 
     name: str
@@ -53,6 +54,7 @@ def parse_named_sequences(text: str) -> list[Adapter]:
     ------
     ValueError
         A non-comment line has fewer than two fields.
+
     """
     raise NotImplementedError
 
@@ -70,6 +72,7 @@ def load_adapters(path: str | Path | None = None) -> list[Adapter]:
     -------
     adapters : list of Adapter
         The adapters, in file order.
+
     """
     raise NotImplementedError
 
@@ -87,5 +90,6 @@ def load_contaminants(path: str | Path | None = None) -> list[Adapter]:
     -------
     contaminants : list of Adapter
         The contaminants, in file order.
+
     """
     raise NotImplementedError

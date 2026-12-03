@@ -39,7 +39,9 @@ SCHEMAS = {
 }
 
 
-def tables_from_reads(write_reads, reads, cfg=None, adapters=None, start_index=0, name="r.fastq"):
+def tables_from_reads(
+    write_reads, reads, cfg=None, adapters=None, start_index=0, name="r.fastq"
+) -> Tables:
     """compute_tables on reads written to a temp FASTQ."""
     path = write_reads(reads, name)
     return compute_tables(
@@ -51,7 +53,7 @@ def tables_from_reads(write_reads, reads, cfg=None, adapters=None, start_index=0
     )
 
 
-def assert_tables_equal(got: Tables, want: Tables):
+def assert_tables_equal(got: Tables, want: Tables) -> None:
     for t in TABLES:
         g, w = getattr(got, t), getattr(want, t)
         assert dict(g.schema) == SCHEMAS[t], f"{t} schema"
@@ -66,13 +68,13 @@ def assert_tables_equal(got: Tables, want: Tables):
 
 # ---------------------------------------------------------------- whole fixtures
 @pytest.mark.parametrize("fname", list(FILES))
-def test_compute_tables_matches_reference(synthetic_dir, fname):
+def test_compute_tables_matches_reference(synthetic_dir, fname) -> None:
     builder, _ = FILES[fname]
     got = compute_tables(scan_reads(synthetic_dir / fname), Config(), DEFAULT_ADAPTERS, fname)
     assert_tables_equal(got, reference_tables(builder(), filename=fname))
 
 
-def test_schemas_on_empty_tables(write_reads):
+def test_schemas_on_empty_tables(write_reads) -> None:
     """Tables with no rows still have the documented schemas (no tiles, no adapters)."""
     t = tables_from_reads(write_reads, [Read("plain", "ACGT", phred(30, 4))])
     assert t.tile_pos_qual.height == 0
@@ -82,7 +84,7 @@ def test_schemas_on_empty_tables(write_reads):
 
 
 # ---------------------------------------------------------------- per-read rules
-def test_read_hist_mean_qchar_is_floored(write_reads):
+def test_read_hist_mean_qchar_is_floored(write_reads) -> None:
     reads = [
         Read("a", "ACGT", phred([30, 30, 30, 31])),  # mean code 63.25 -> 63
         Read("b", "GGCN", phred([20, 21, 20, 21])),  # mean code 53.5 -> 53
@@ -95,7 +97,7 @@ def test_read_hist_mean_qchar_is_floored(write_reads):
     assert rows == {(4, 2, 0, 63, 1), (4, 3, 1, 53, 1), (0, 0, 0, 0, 1)}
 
 
-def test_pos_base_uppercases_and_ignores_other_chars(write_reads):
+def test_pos_base_uppercases_and_ignores_other_chars(write_reads) -> None:
     reads = [Read("a", "acgtnRY", phred(30, 7))]
     t = tables_from_reads(write_reads, reads)
     rows = set(t.pos_base.iter_rows())
@@ -103,14 +105,14 @@ def test_pos_base_uppercases_and_ignores_other_chars(write_reads):
     assert t.pos_qual.height == 7  # qualities are counted at every position
 
 
-def test_pos_qual_counts_raw_codes(write_reads):
+def test_pos_qual_counts_raw_codes(write_reads) -> None:
     reads = [Read("a", "AC", "I#"), Read("b", "AC", "I!")]
     t = tables_from_reads(write_reads, reads)
     assert set(t.pos_qual.iter_rows()) == {(1, 73, 2), (2, 35, 1), (2, 33, 1)}
     assert t.min_qchar == 33
 
 
-def test_scalars(write_reads):
+def test_scalars(write_reads) -> None:
     reads = [Read(f"r{i}", "ACGT", phred(30, 4)) for i in range(7)]
     t = tables_from_reads(write_reads, reads, name="sample.fastq")
     assert t.total_reads == 7
@@ -126,7 +128,7 @@ def test_scalars(write_reads):
         ("ERR1.5", "NS5:121:HK3:2:21208:10793:15304/1", "ERR1.5 NS5:121:HK3:2:21208:10793:15304/1"),
     ],
 )
-def test_tile_header(name, desc, header):
+def test_tile_header(name, desc, header) -> None:
     assert tile_header(name, desc) == header
 
 
@@ -143,7 +145,7 @@ def test_tile_header(name, desc, header):
         ("", None),
     ],
 )
-def test_tile_split_position(header, split):
+def test_tile_split_position(header, split) -> None:
     assert tile_split_position(header) == split
 
 
@@ -161,11 +163,11 @@ def test_tile_split_position(header, split):
         ("HWI:1:2101:100", 4, None),  # too few fields
     ],
 )
-def test_parse_tile(header, split, tile):
+def test_parse_tile(header, split, tile) -> None:
     assert parse_tile(header, split) == tile
 
 
-def test_tile_table_values(write_reads):
+def test_tile_table_values(write_reads) -> None:
     reads = [
         Read("I:1:F:1:11:1:1", "AC", phred([30, 20])),
         Read("I:1:F:1:11:1:2", "AC", phred([10, 20])),
@@ -177,7 +179,7 @@ def test_tile_table_values(write_reads):
     assert t.tile_split_position == 4 and t.tiles_disabled is False
 
 
-def test_tile_from_description(write_reads):
+def test_tile_from_description(write_reads) -> None:
     reads = [
         Read(f"SRR1.{i}", "A", phred(30, 1), desc=f"M:1:F:2:{2101 + i % 2}:5:6/1") for i in range(4)
     ]
@@ -193,14 +195,14 @@ def test_tile_from_description(write_reads):
         ["I:1:F:1:11:1:1", "I:1:F:1:XX:1:1"],  # later tile not an integer
     ],
 )
-def test_tiles_disabled(write_reads, names):
+def test_tiles_disabled(write_reads, names) -> None:
     reads = [Read(n, "AC", phred(30, 2)) for n in names]
     t = tables_from_reads(write_reads, reads)
     assert t.tiles_disabled is True
     assert t.tile_pos_qual.height == 0
 
 
-def test_tile_split_fixed_by_first_read(write_reads):
+def test_tile_split_fixed_by_first_read(write_reads) -> None:
     # first read decides field 2 (5 fields); a later 7-field name still uses field 2 (-> 9, not 11)
     reads = [Read("H:1:31:5:6", "A", phred(30, 1)), Read("I:1:9:1:11:1:1", "A", phred(30, 1))]
     t = tables_from_reads(write_reads, reads)
@@ -208,30 +210,30 @@ def test_tile_split_fixed_by_first_read(write_reads):
     assert set(t.tile_pos_qual.select("tile", "n").iter_rows()) == {(31, 1), (9, 1)}
 
 
-def _tile_reads(n):
+def _tile_reads(n) -> list[Read]:
     return [Read(f"I:1:F:1:7:{i}:0", "A", phred(30, 1)) for i in range(n)]
 
 
-def test_tile_sampling_after_10000_reads(write_reads):
+def test_tile_sampling_after_10000_reads(write_reads) -> None:
     t = tables_from_reads(write_reads, _tile_reads(10_050))
     # reads 1..10000 all counted, then 10010, 10020, ..., 10050
     assert t.tile_pos_qual["n"].to_list() == [10_005]
 
 
-def test_tile_sampling_uses_start_index(write_reads):
+def test_tile_sampling_uses_start_index(write_reads) -> None:
     t = tables_from_reads(write_reads, _tile_reads(10_050), start_index=5)
     # global indices 6..10055: 6..10000 (9995 reads) + 10010..10050 (5 reads)
     assert t.tile_pos_qual["n"].to_list() == [10_000]
 
 
-def test_tile_sampling_skips_empty_reads(write_reads):
+def test_tile_sampling_skips_empty_reads(write_reads) -> None:
     reads = _tile_reads(10_000) + [Read("I:1:F:1:7:0:0", "", "")] * 5 + _tile_reads(10)
     t = tables_from_reads(write_reads, reads)
     # empty reads are not counted: the last 10 are indices 10001..10010, so only 10010 is used
     assert t.tile_pos_qual["n"].to_list() == [10_001]
 
 
-def test_adapter_first_occurrence_only(write_reads):
+def test_adapter_first_occurrence_only(write_reads) -> None:
     ad = "AGATCGGAAGAG"
     reads = [
         Read("twice", "TT" + ad + "C" + ad, phred(30, 27)),  # first at position 3
@@ -242,13 +244,13 @@ def test_adapter_first_occurrence_only(write_reads):
     assert set(t.adapter_pos.iter_rows()) == {("U", 3, 1), ("U", 11, 1)}
 
 
-def test_adapter_names_follow_list(write_reads):
+def test_adapter_names_follow_list(write_reads) -> None:
     reads = [Read("a", "A" * 15, phred(30, 15)), Read("g", "CC" + "G" * 13, phred(30, 15))]
     t = tables_from_reads(write_reads, reads)
     assert set(t.adapter_pos.iter_rows()) == {("PolyA", 1, 1), ("PolyG", 3, 1)}
 
 
-def test_dup_key_truncation(write_reads):
+def test_dup_key_truncation(write_reads) -> None:
     s50, s51 = "A" * 25 + "C" * 25, "G" * 50 + "T"
     reads = [
         Read("a", s50, phred(30, 50)),  # 50bp: kept whole
@@ -259,7 +261,7 @@ def test_dup_key_truncation(write_reads):
     assert dict(t.dup_counts.iter_rows()) == {s50: 1, "G" * 50: 2}
 
 
-def test_dup_unique_limit(write_reads):
+def test_dup_unique_limit(write_reads) -> None:
     seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "TTTT", "AAAA", "CCCC", "ACGT"]
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
     t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3))
@@ -269,14 +271,14 @@ def test_dup_unique_limit(write_reads):
     assert t.total_reads == 8
 
 
-def test_dup_limit_not_reached(write_reads):
+def test_dup_limit_not_reached(write_reads) -> None:
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AAAA", "AAAA", "CCCC"])]
     t = tables_from_reads(write_reads, reads)
     assert t.dup_count_at_limit == 3
 
 
 # ---------------------------------------------------------------- Tables properties
-def test_encoding_property():
+def test_encoding_property() -> None:
     t = reference_tables([Read("a", "AC", "?5")])
     assert t.encoding == Encoding("Sanger / Illumina 1.9", 33)
     t64 = reference_tables([Read("a", "AC", "hB")])
@@ -285,14 +287,14 @@ def test_encoding_property():
     assert empty.encoding.offset == 33
 
 
-def test_max_length_property():
+def test_max_length_property() -> None:
     t = reference_tables([Read("a", "ACGTA", "?????"), Read("b", "AC", "??"), Read("c", "", "")])
     assert t.max_length == 5
     assert reference_tables([]).max_length == 0
 
 
 # ---------------------------------------------------------------- merge_tables
-def _split_merge(reads, k, cfg=None):
+def _split_merge(reads, k, cfg=None) -> Tables:
     cfg = cfg or Config()
     a = reference_tables(reads[:k], cfg, filename="x.fastq")
     nonempty_before = sum(1 for r in reads[:k] if r.qual)
@@ -314,14 +316,14 @@ def _split_merge(reads, k, cfg=None):
     ],
 )
 @pytest.mark.parametrize("frac", [0.0, 0.3, 0.5, 1.0])
-def test_merge_equals_whole(fname, frac):
+def test_merge_equals_whole(fname, frac) -> None:
     reads = FILES[fname][0]()
     k = int(len(reads) * frac)
     assert_tables_equal(_split_merge(reads, k), reference_tables(reads, filename="x.fastq"))
 
 
 @pytest.mark.merge
-def test_merge_tiles_beyond_10000_reads_exact():
+def test_merge_tiles_beyond_10000_reads_exact() -> None:
     reads = _tile_reads(10_050)
     assert_tables_equal(_split_merge(reads, 6_000), reference_tables(reads, filename="x.fastq"))
 
@@ -337,7 +339,7 @@ def test_merge_tiles_beyond_10000_reads_exact():
         ([], ["I:1:F:1:12:1:1"], False),  # a never sampled a read
     ],
 )
-def test_merge_tile_state(names_a, names_b, disabled):
+def test_merge_tile_state(names_a, names_b, disabled) -> None:
     reads = [Read(n, "A", phred(30, 1)) for n in names_a + names_b]
     m = _split_merge(reads, len(names_a))
     assert m.tiles_disabled is disabled
@@ -348,7 +350,7 @@ def test_merge_tile_state(names_a, names_b, disabled):
 
 
 @pytest.mark.merge
-def test_merge_dup_exact_below_limit():
+def test_merge_dup_exact_below_limit() -> None:
     seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "CCCC"]
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
     cfg = Config(dup_unique_limit=3)
@@ -358,7 +360,7 @@ def test_merge_dup_exact_below_limit():
 
 
 @pytest.mark.merge
-def test_merge_dup_respects_limit():
+def test_merge_dup_respects_limit() -> None:
     """Beyond the limit the merge is approximate, but it never tracks more than the limit
     and keeps everything ``a`` tracked."""
     cfg = Config(dup_unique_limit=3)
@@ -374,7 +376,7 @@ def test_merge_dup_respects_limit():
 
 
 @pytest.mark.merge
-def test_merge_does_not_mutate_inputs():
+def test_merge_does_not_mutate_inputs() -> None:
     reads = FILES["uniform_q30.fastq"][0]()
     a = reference_tables(reads[:50])
     b = reference_tables(reads[50:], start_index=50)
@@ -385,7 +387,7 @@ def test_merge_does_not_mutate_inputs():
 
 
 @pytest.mark.merge
-def test_merge_min_qchar_and_filename():
+def test_merge_min_qchar_and_filename() -> None:
     a = reference_tables([Read("a", "A", "I")], filename="first.fq")
     b = reference_tables([Read("b", "A", "#")], filename="second.fq", start_index=1)
     m = merge_tables(a, b)

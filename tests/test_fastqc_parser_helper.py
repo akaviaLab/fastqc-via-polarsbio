@@ -24,7 +24,7 @@ SAMPLE = (
 )
 
 
-def test_parse_structure():
+def test_parse_structure() -> None:
     rep = parse_fastqc_data(SAMPLE)
     assert rep.version == "0.12.1"
     assert list(rep.modules) == [
@@ -46,12 +46,12 @@ def test_parse_structure():
     "bad",
     ["", ">>Basic Statistics\tpass\n>>END_MODULE\n", "##FastQC\t0.12.1\n>>A\tpass\n#x\n1\n"],
 )
-def test_parse_rejects_malformed(bad):
+def test_parse_rejects_malformed(bad) -> None:
     with pytest.raises(ValueError):
         parse_fastqc_data(bad)
 
 
-def test_parse_all_goldens(golden):
+def test_parse_all_goldens(golden) -> None:
     from conftest import GOLDEN_DIR
 
     stems = [d.name for d in GOLDEN_DIR.iterdir() if d.is_dir()]
@@ -62,7 +62,7 @@ def test_parse_all_goldens(golden):
         assert rep.basic("File type") == "Conventional base calls"
 
 
-def test_compare_identical_and_tolerances():
+def test_compare_identical_and_tolerances() -> None:
     a = parse_fastqc_data(SAMPLE)
     assert compare_modules(a, parse_fastqc_data(SAMPLE)) == []
     # duplication tolerance is 5.0
@@ -72,7 +72,7 @@ def test_compare_identical_and_tolerances():
     assert any("Percentage of total" in d for d in compare_modules(far, a))
 
 
-def test_compare_reports_status_label_and_exact_mismatches():
+def test_compare_reports_status_label_and_exact_mismatches() -> None:
     a = parse_fastqc_data(SAMPLE)
     status = parse_fastqc_data(SAMPLE.replace("Levels\tfail", "Levels\twarn"))
     assert any("status" in d for d in compare_modules(status, a))
@@ -84,7 +84,7 @@ def test_compare_reports_status_label_and_exact_mismatches():
     assert compare_modules(renamed, a, ignore_basic=frozenset({"Filename"})) == []
 
 
-def test_compare_nan_matches_nan_only():
+def test_compare_nan_matches_nan_only() -> None:
     text = (
         "##FastQC\t0.12.1\n>>Per base sequence quality\tpass\n#Base\tMean\tMedian\n"
         "1\t30.0\tNaN\n>>END_MODULE\n"

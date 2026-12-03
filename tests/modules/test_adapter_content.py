@@ -31,7 +31,7 @@ def with_adapter(pos: int | None, n: int, length: int = 20, prefix: str = "r") -
     return reads
 
 
-def test_cumulative_percentages():
+def test_cumulative_percentages() -> None:
     reads = (
         with_adapter(3, 10, prefix="a") + with_adapter(6, 5, prefix="b") + with_adapter(None, 85)
     )
@@ -48,19 +48,19 @@ def test_cumulative_percentages():
 @pytest.mark.parametrize(
     ("k", "status"), [(4, "pass"), (5, "pass"), (6, "warn"), (10, "warn"), (11, "fail")]
 )
-def test_status(k, status):
+def test_status(k, status) -> None:
     reads = with_adapter(1, k, prefix="a") + with_adapter(None, 100 - k)
     assert run_module(adapter_content, reads).status == status
 
 
-def test_reads_shorter_than_adapters_warn_with_no_rows():
+def test_reads_shorter_than_adapters_warn_with_no_rows() -> None:
     res = run_module(adapter_content, with_adapter(None, 120, length=10))
     assert res.table.height == 0
     assert res.columns == ["Position", *NAMES]
     assert res.status == "warn"  # FastQC 0.12.1 does this
 
 
-def test_grouped_positions():
+def test_grouped_positions() -> None:
     reads = with_adapter(11, 10, length=100, prefix="a") + with_adapter(None, 90, length=100)
     got = rows(run_module(adapter_content, reads))
     assert len(got) == 49  # span 89 -> interval 2 -> 9 + 40 bins
@@ -68,14 +68,14 @@ def test_grouped_positions():
     assert got[-1][0] == "88-89" and got[-1][1] == pytest.approx(10.0)
 
 
-def test_polya_column():
+def test_polya_column() -> None:
     reads = [Read("p", "C" * 4 + "A" * 16, phred(30, 20))] + with_adapter(None, 99)
     got = rows(run_module(adapter_content, reads))
     assert got[4][5] == pytest.approx(1.0)  # PolyA from position 5
     assert got[3][5] == 0.0
 
 
-def test_custom_adapters(tmp_path):
+def test_custom_adapters(tmp_path) -> None:
     p = tmp_path / "ad.txt"
     p.write_text("MyAd\tCCCCGGGG\n")
     reads = [Read("x", "TT" + "CCCCGGGG" + "TT", phred(30, 12))] + with_adapter(None, 9, length=12)

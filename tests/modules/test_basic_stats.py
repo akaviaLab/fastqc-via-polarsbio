@@ -10,7 +10,7 @@ from helpers.fastq import Read, phred
 from helpers.modules import rows, run_module, same
 
 
-def test_rows_exact():
+def test_rows_exact() -> None:
     reads = [
         Read("a", "GGCCAT", phred(30, 6)),
         Read("b", "ATAT", phred(30, 4)),
@@ -33,25 +33,25 @@ def test_rows_exact():
     assert res.table.schema == pl.Schema({"Measure": pl.String, "Value": pl.String})
 
 
-def value(res, measure):
+def value(res, measure) -> str:
     return dict(rows(res))[measure]
 
 
-def test_equal_lengths_single_number():
+def test_equal_lengths_single_number() -> None:
     assert value(run_module(basic_stats, same("ACGTA", 30, 3)), "Sequence length") == "5"
 
 
-def test_length_zero_counts_in_range():
+def test_length_zero_counts_in_range() -> None:
     reads = [Read("e", "", ""), Read("a", "ACG", phred(30, 3))]
     assert value(run_module(basic_stats, reads), "Sequence length") == "0-3"
 
 
-def test_encoding_illumina_15():
+def test_encoding_illumina_15() -> None:
     reads = [Read("a", "ACG", "hhB"), Read("b", "ACG", "hhh")]
     assert value(run_module(basic_stats, reads), "Encoding") == "Illumina 1.5"
 
 
-def test_gc_integer_floor():
+def test_gc_integer_floor() -> None:
     reads = same("GGA", 30, 1)  # 2/3 -> 66
     assert value(run_module(basic_stats, reads), "%GC") == "66"
 
@@ -72,5 +72,5 @@ def test_gc_integer_floor():
         (2_500_000_000, "2.5 Gbp"),
     ],
 )
-def test_format_total_bases(n, text):
+def test_format_total_bases(n, text) -> None:
     assert basic_stats.format_total_bases(n) == text

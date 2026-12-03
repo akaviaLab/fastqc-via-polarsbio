@@ -23,7 +23,7 @@ def gc_reads(length: int, gc: int, n: int, seed: int = 0) -> list[Read]:
     return reads
 
 
-def expected_model(lo, hi):
+def expected_model(lo, hi) -> list[tuple[int, float]]:
     """Weights 0.5 at both ends, 1.0 in between."""
     return [(p, 0.5 if p in (lo, hi) else 1.0) for p in range(lo, hi + 1)]
 
@@ -37,13 +37,13 @@ def expected_model(lo, hi):
         (10, 0, [(0, 1.0), (1, 1.0), (2, 1.0), (3, 1.0), (4, 1.0), (5, 0.5)]),
     ],
 )
-def test_gc_model_matches_fastqc(length, g, expected):
+def test_gc_model_matches_fastqc(length, g, expected) -> None:
     model = per_seq_gc.gc_model(length)
     assert model[g] == [(p, pytest.approx(w)) for p, w in expected]
 
 
 @pytest.mark.parametrize("length", [1, 2, 7, 10, 75, 101, 150])
-def test_gc_model_shape(length):
+def test_gc_model_shape(length) -> None:
     model = per_seq_gc.gc_model(length)
     assert len(model) == length + 1
     for entry in model:
@@ -58,7 +58,7 @@ def test_gc_model_shape(length):
     assert all(t == pytest.approx(1.0) for t in totals.values())
 
 
-def test_compute_counts_match_fastqc_10bp_g3():
+def test_compute_counts_match_fastqc_10bp_g3() -> None:
     res = run_module(per_seq_gc, gc_reads(10, 3, 200) + [Read("empty", "", "")])
     assert res.name == "Per sequence GC content"
     assert res.columns == ["GC Content", "Count"]
@@ -69,7 +69,7 @@ def test_compute_counts_match_fastqc_10bp_g3():
     assert res.status == "fail"  # FastQC: FAIL
 
 
-def test_compute_100bp_spike_passes():
+def test_compute_100bp_spike_passes() -> None:
     res = run_module(per_seq_gc, gc_reads(100, 50, 200))
     got = dict(rows(res))
     assert got[50] == pytest.approx(100.0) and got[51] == pytest.approx(100.0)

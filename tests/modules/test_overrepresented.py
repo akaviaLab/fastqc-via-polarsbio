@@ -15,7 +15,7 @@ UNIVERSAL = "AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC"  # 34bp, in the bundled contami
 CONTAMINANTS = [Adapter("Illumina Universal Adapter", UNIVERSAL), Adapter("Poly", "A" * 30)]
 
 
-def rand(rng, n=50):
+def rand(rng, n=50) -> str:
     return "".join(rng.choice("ACGT") for _ in range(n))
 
 
@@ -30,7 +30,7 @@ def build(counts: dict[str, int], total: int, seed=1) -> list[Read]:
 X, Y = "ACGTTGCA" * 6 + "AC", "TTGGCCAA" * 6 + "TT"
 
 
-def test_exact_rows_and_fail():
+def test_exact_rows_and_fail() -> None:
     res = run_module(overrepresented, build({X: 20, Y: 5}, 1000))
     assert res.name == "Overrepresented sequences"
     assert res.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
@@ -38,26 +38,26 @@ def test_exact_rows_and_fail():
     assert res.status == "fail"
 
 
-def test_warn_when_only_below_error():
+def test_warn_when_only_below_error() -> None:
     res = run_module(overrepresented, build({Y: 5}, 1000))
     assert [r[0] for r in rows(res)] == [Y]
     assert res.status == "warn"
 
 
-def test_pass_with_empty_table():
+def test_pass_with_empty_table() -> None:
     res = run_module(overrepresented, build({}, 1000))  # each unique read is 0.1%: not > 0.1
     assert res.table.height == 0
     assert res.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
     assert res.status == "pass"
 
 
-def test_ties_sorted_by_sequence():
+def test_ties_sorted_by_sequence() -> None:
     a, b = "C" * 50, "A" * 50
     got = rows(run_module(overrepresented, build({a: 3, b: 3}, 1000)))
     assert [r[0] for r in got] == [b, a]
 
 
-def test_long_reads_truncated_to_50():
+def test_long_reads_truncated_to_50() -> None:
     rng = random.Random(3)
     head = rand(rng, 50)
     reads = [Read(f"r{i}", head + rand(rng, 50), phred(30, 100)) for i in range(20)]
@@ -66,7 +66,7 @@ def test_long_reads_truncated_to_50():
     assert got[0][:3] == (head, 20, 2.0)
 
 
-def test_possible_source_from_contaminants():
+def test_possible_source_from_contaminants() -> None:
     query = UNIVERSAL + "GATTACAGATTACAGA"
     got = rows(run_module(overrepresented, build({query: 20}, 1000)))
     assert got[0][3] == "Illumina Universal Adapter (100% over 34bp)"
@@ -85,10 +85,10 @@ def test_possible_source_from_contaminants():
         ("A" * 40, "Poly (100% over 30bp)"),
     ],
 )
-def test_find_contaminant(seq, hit):
+def test_find_contaminant(seq, hit) -> None:
     assert overrepresented.find_contaminant(seq, CONTAMINANTS) == hit
 
 
-def test_find_contaminant_first_in_list_wins():
+def test_find_contaminant_first_in_list_wins() -> None:
     cs = [Adapter("First", "GATTACAGATTACAGATTACA"), Adapter("Second", "GATTACAGATTACAGATTACA")]
     assert overrepresented.find_contaminant("GATTACAGATTACAGATTACA", cs).startswith("First ")

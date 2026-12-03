@@ -10,7 +10,7 @@ from helpers.fastq import Read, phred
 from helpers.modules import rows, run_module, same
 
 
-def test_histogram_exact():
+def test_histogram_exact() -> None:
     reads = [
         Read("a", "ACGT", phred([30, 30, 30, 30])),  # mean 30
         Read("b", "ACGT", phred([30, 30, 30, 31])),  # mean 30.25 -> 30
@@ -29,10 +29,10 @@ def test_histogram_exact():
 @pytest.mark.parametrize(
     ("q", "status"), [(28, "pass"), (27, "warn"), (21, "warn"), (20, "fail"), (5, "fail")]
 )
-def test_status_uses_less_or_equal(q, status):
+def test_status_uses_less_or_equal(q, status) -> None:
     assert run_module(per_seq_quality, same("ACGT", q, 5)).status == status
 
 
-def test_mode_tie_takes_lowest():
+def test_mode_tie_takes_lowest() -> None:
     reads = same("ACGT", 25, 2) + same("ACGT", 35, 2, prefix="s")
     assert run_module(per_seq_quality, reads).status == "warn"  # mode 25, not 35

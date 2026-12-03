@@ -17,16 +17,16 @@ def tile_reads(tile_q: dict[int, int], n: int = 40, length: int = 2) -> list[Rea
     return reads
 
 
-def test_no_tiles_returns_none():
+def test_no_tiles_returns_none() -> None:
     assert run_module(per_tile_quality, same("ACGT", 30, 10)) is None
 
 
-def test_disabled_tiles_return_none():
+def test_disabled_tiles_return_none() -> None:
     reads = tile_reads({1101: 30}, n=3) + [Read("no_tile", "AA", phred(30, 2))]
     assert run_module(per_tile_quality, reads) is None
 
 
-def test_deviation_values_and_warn_at_exactly_10():
+def test_deviation_values_and_warn_at_exactly_10() -> None:
     res = run_module(per_tile_quality, tile_reads({1101: 30, 1102: 30, 1103: 15}))
     assert res.name == "Per tile sequence quality"
     assert res.columns == ["Tile", "Base", "Mean"]
@@ -43,12 +43,12 @@ def test_deviation_values_and_warn_at_exactly_10():
     assert res.status == "warn"  # max deviation 10 is not > 10
 
 
-def test_fail_above_10():
+def test_fail_above_10() -> None:
     res = run_module(per_tile_quality, tile_reads({1101: 30, 1102: 30, 1103: 14}))
     assert res.status == "fail"  # 14 - 24.67 = -10.67
 
 
-def test_pass_and_only_negative_deviation_counts():
+def test_pass_and_only_negative_deviation_counts() -> None:
     # tile 1101 is 16 above average, the others only 4 below: pass
     res = run_module(
         per_tile_quality, tile_reads({1101: 40, 1102: 20, 1103: 20, 1104: 20, 1105: 20})
@@ -56,17 +56,17 @@ def test_pass_and_only_negative_deviation_counts():
     assert res.status == "pass"
 
 
-def test_tiles_sorted_numerically():
+def test_tiles_sorted_numerically() -> None:
     res = run_module(per_tile_quality, tile_reads({10: 30, 2: 30}, length=1))
     assert [r[0] for r in rows(res)] == [2, 10]
 
 
-def test_old_style_names():
+def test_old_style_names() -> None:
     reads = [Read(f"HWI:1:{t}:{i}:0", "A", phred(30, 1)) for i in range(5) for t in (7, 8)]
     assert [r[0] for r in rows(run_module(per_tile_quality, reads))] == [7, 8]
 
 
-def test_tiles_from_description():
+def test_tiles_from_description() -> None:
     reads = [
         Read(f"SRR1.{i}", "A", phred(30 if i % 2 else 20, 1), desc=f"M:1:F:2:{2101 + i % 2}:5:6/1")
         for i in range(10)
@@ -75,7 +75,7 @@ def test_tiles_from_description():
     assert rows(res) == [(2101, "1", pytest.approx(-5.0)), (2102, "1", pytest.approx(5.0))]
 
 
-def test_bin_averages_position_means_where_tile_has_data():
+def test_bin_averages_position_means_where_tile_has_data() -> None:
     """Verified on FastQC: bin 78-79, tile 1 has Q30 at 78 (20 reads) and Q10 at 79 (10 reads)."""
     reads = []
     for i in range(10):
@@ -88,7 +88,7 @@ def test_bin_averages_position_means_where_tile_has_data():
     assert got[(2, "78-79")] == pytest.approx(5.0)
 
 
-def test_tile_without_data_in_bin_counts_as_zero():
+def test_tile_without_data_in_bin_counts_as_zero() -> None:
     # tile 1 reads are 1bp, tile 2 reads are 2bp: at position 2 tile 1 has no data -> 0.0
     reads = tile_reads({1: 30}, n=5, length=1) + tile_reads({2: 30}, n=5, length=2)
     got = {(t, b): m for t, b, m in rows(run_module(per_tile_quality, reads))}
@@ -98,7 +98,7 @@ def test_tile_without_data_in_bin_counts_as_zero():
     assert run_module(per_tile_quality, reads).status == "fail"
 
 
-def test_grouped_bins():
+def test_grouped_bins() -> None:
     res = run_module(per_tile_quality, tile_reads({1: 30, 2: 30}, n=3, length=80))
     got = rows(res)
     assert len(got) == 2 * 45

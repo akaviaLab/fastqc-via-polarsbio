@@ -28,7 +28,7 @@ NFCORE = [
 
 
 @pytest.mark.parametrize(("source", "fname", "stem"), SYNTHETIC + NFCORE)
-def test_parity(request, golden, source, fname, stem):
+def test_parity(request, golden, source, fname, stem) -> None:
     data_dir = request.getfixturevalue(f"{source}_dir")
     ours = parse_fastqc_data(render_fastqc_data(run(data_dir / fname)))
     diffs = compare_modules(ours, golden(stem))

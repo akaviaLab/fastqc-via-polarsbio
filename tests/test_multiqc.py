@@ -26,7 +26,7 @@ INPUTS = [
 ]
 
 
-def run_multiqc(exe, src, out):
+def run_multiqc(exe, src, out) -> tuple[dict[str, dict[str, str]], set[str]]:
     res = subprocess.run(
         [exe, "-q", "-f", "--no-ai", "-o", str(out), str(src)], capture_output=True, text=True
     )
@@ -43,7 +43,9 @@ def run_multiqc(exe, src, out):
 
 
 @pytest.fixture(scope="module")
-def runs(multiqc_exe, synthetic_dir, tmp_path_factory):
+def runs(
+    multiqc_exe, synthetic_dir, tmp_path_factory
+) -> tuple[tuple[dict[str, dict[str, str]], set[str]], tuple[dict[str, dict[str, str]], set[str]]]:
     from conftest import GOLDEN_DIR
 
     base = tmp_path_factory.mktemp("mqc")
@@ -62,17 +64,17 @@ def runs(multiqc_exe, synthetic_dir, tmp_path_factory):
     )
 
 
-def test_same_samples(runs):
+def test_same_samples(runs) -> None:
     (g_rows, _), (o_rows, _) = runs
     assert set(o_rows) == set(g_rows) == {f.split(".")[0] for f in INPUTS}
 
 
-def test_same_plot_data_files(runs):
+def test_same_plot_data_files(runs) -> None:
     (_, g_files), (_, o_files) = runs
     assert o_files == g_files
 
 
-def test_same_fields_and_statuses(runs):
+def test_same_fields_and_statuses(runs) -> None:
     (g_rows, _), (o_rows, _) = runs
     for sample, g in g_rows.items():
         o = o_rows[sample]
@@ -86,5 +88,5 @@ def test_same_fields_and_statuses(runs):
             assert o[key] == g[key], (sample, key)
 
 
-def test_inputs_exist():
+def test_inputs_exist() -> None:
     assert all(f in FILES for f in INPUTS)

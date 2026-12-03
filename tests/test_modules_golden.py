@@ -31,7 +31,7 @@ def to_parsed(result) -> ParsedModule:
 
 
 @pytest.mark.parametrize(("fname", "name", "compute"), CASES)
-def test_module_matches_fastqc(golden, fname, name, compute):
+def test_module_matches_fastqc(golden, fname, name, compute) -> None:
     builder, _ = FILES[fname]
     tables = reference_tables(builder(), filename=fname)
     result = compute(tables, Config(), default_limits())

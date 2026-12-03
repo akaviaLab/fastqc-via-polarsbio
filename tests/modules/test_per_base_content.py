@@ -9,7 +9,7 @@ from helpers.fastq import Read, phred
 from helpers.modules import rows, run_module, same
 
 
-def test_exact_percentages():
+def test_exact_percentages() -> None:
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AGCT", "AGCT", "CGTA", "TGNA"])]
     res = run_module(per_base_content, reads)
     assert res.name == "Per base sequence content"
@@ -23,7 +23,7 @@ def test_exact_percentages():
     assert res.status == "fail"
 
 
-def single_base(counts: dict[str, int]):
+def single_base(counts: dict[str, int]) -> list[Read]:
     return [r for b, n in counts.items() for r in same(b, 30, n, prefix=b)]
 
 
@@ -36,15 +36,15 @@ def single_base(counts: dict[str, int]):
         ({"A": 40, "T": 19, "G": 21, "C": 20}, "fail"),  # |A-T| 21
     ],
 )
-def test_status(counts, status):
+def test_status(counts, status) -> None:
     assert run_module(per_base_content, single_base(counts)).status == status
 
 
-def test_bin_without_acgt_is_zero():
+def test_bin_without_acgt_is_zero() -> None:
     assert rows(run_module(per_base_content, same("N", 2, 3))) == [("1", 0.0, 0.0, 0.0, 0.0)]
 
 
-def test_grouped_bin_sums_counts():
+def test_grouped_bin_sums_counts() -> None:
     seq = "C" * 9 + "AT" + "C" * 69
     got = rows(run_module(per_base_content, same(seq, 30, 3)))
     assert got[9] == ("10-11", 0.0, 50.0, 50.0, 0.0)

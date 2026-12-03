@@ -22,7 +22,7 @@ Structure, in this order (omit sections that don't apply):
 
 ```python
 def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
-    """One-line summary in the imperative or as a noun phrase.
+    """Split positions ``1..max_len`` into FastQC's base groups.
 
     Optional details: the algorithm, FastQC quirks, examples.
 
@@ -45,7 +45,10 @@ def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
     """
 ```
 
-Rules:
+Rules (ruff enforces pydocstyle with `convention = "numpy"`; `tests/` is exempt):
+
+- **Summary line** is imperative (D401: "Return ...", "Compute ...", not "The ..." or a bare
+  noun phrase), fits on one line and ends with a period (D400).
 
 - **`Returns` always names the returned value** (`interval : int`, not just `int`), so it is
   clear *what* is returned (e.g. `linear_interval` returns `interval`, not `group_count`).
@@ -63,6 +66,6 @@ Rules:
   documented once in `src/fastqc_pb/modules/__init__.py`. Each `compute` documents
   `result : ModuleResult` (table rows, column dtypes) and how `status` is decided.
 - Use double backticks for code (``` ``x`` ```) and `:func:` / `:class:` / `:data:` for cross-references.
-- Docstrings that show `\t` / `\n` must write them as `\\t` / `\\n` (or use a raw docstring);
-  otherwise they become real tab and newline characters.
+- Docstrings that contain a backslash (e.g. showing `\t` / `\n`) must be raw docstrings
+  (`r"""..."""`) with single backslashes (D301); don't escape them as `\\t` / `\\n`.
 - When a signature changes, update its docstring types in the same edit.

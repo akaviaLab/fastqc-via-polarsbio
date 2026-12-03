@@ -23,12 +23,12 @@ from helpers.synthetic import bam_reads
         ("x.bam", "bam"),
     ],
 )
-def test_detect_format(name, fmt):
+def test_detect_format(name, fmt) -> None:
     assert detect_format(name) == fmt
 
 
 @pytest.mark.parametrize("name", ["x.txt", "x.sam", "x", "x.fasta"])
-def test_detect_format_unknown(name):
+def test_detect_format_unknown(name) -> None:
     with pytest.raises(ValueError):
         detect_format(name)
 
@@ -36,7 +36,7 @@ def test_detect_format_unknown(name):
 @pytest.mark.parametrize(
     "fname", ["uniform_q30.fastq", "uniform_q30_gz.fastq.gz", "uniform_q30_bgzf.fastq.gz"]
 )
-def test_scan_fastq_variants(synthetic_dir, fname):
+def test_scan_fastq_variants(synthetic_dir, fname) -> None:
     lf = scan_reads(synthetic_dir / fname)
     assert isinstance(lf, pl.LazyFrame)
     df = lf.collect()
@@ -47,7 +47,7 @@ def test_scan_fastq_variants(synthetic_dir, fname):
     assert df["quality_scores"].to_list() == [r.qual for r in expected]
 
 
-def test_scan_fastq_description(synthetic_dir):
+def test_scan_fastq_description(synthetic_dir) -> None:
     df = scan_reads(synthetic_dir / "sra_tiles.fastq").collect()
     assert df["name"][0] == "SRR000001.1"
     assert df["description"][0] == "SIM:1:FCX:2:2101:100:200/1"
@@ -55,37 +55,37 @@ def test_scan_fastq_description(synthetic_dir):
     assert plain["description"].null_count() == plain.height
 
 
-def test_scan_fastq_bgz_extension(write_reads):
+def test_scan_fastq_bgz_extension(write_reads) -> None:
     reads = [Read("a", "ACGT", "IIII"), Read("b", "GG", "##")]
     path = write_reads(reads, "x.fastq.bgz", compress="bgzf")
     df = scan_reads(path).collect()
     assert df["sequence"].to_list() == ["ACGT", "GG"]
 
 
-def test_scan_accepts_str_path(synthetic_dir):
+def test_scan_accepts_str_path(synthetic_dir) -> None:
     df = scan_reads(str(synthetic_dir / "uniform_q30.fastq")).collect()
     assert df.height == 150
 
 
-def test_scan_explicit_format_overrides_extension(write_reads):
+def test_scan_explicit_format_overrides_extension(write_reads) -> None:
     path = write_reads([Read("a", "ACGT", "IIII")], "reads.txt")
     with pytest.raises(ValueError):
         scan_reads(path)
     assert scan_reads(path, fmt="fastq").collect()["sequence"].to_list() == ["ACGT"]
 
 
-def test_scan_missing_file(tmp_path):
+def test_scan_missing_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         scan_reads(tmp_path / "nope.fastq")
 
 
-def test_scan_empty_read_kept(synthetic_dir):
+def test_scan_empty_read_kept(synthetic_dir) -> None:
     df = scan_reads(synthetic_dir / "mixed_lengths.fastq").collect()
     assert df.height == 200
     assert df["sequence"][0] == "" and df["quality_scores"][0] == ""
 
 
-def test_scan_bam_reorients_reverse_reads_and_keeps_all_records(synthetic_dir):
+def test_scan_bam_reorients_reverse_reads_and_keeps_all_records(synthetic_dir) -> None:
     df = scan_reads(synthetic_dir / "reads_bam.bam").collect()
     assert tuple(df.columns) == READ_COLUMNS
     original = bam_reads()
@@ -95,7 +95,7 @@ def test_scan_bam_reorients_reverse_reads_and_keeps_all_records(synthetic_dir):
     assert df["description"].null_count() == df.height
 
 
-def test_scan_bam_small(write_reads):
+def test_scan_bam_small(write_reads) -> None:
     # stored as an aligner would: reverse read is revcomp'd with reversed quality
     stored = [
         Read("fwd", "AACG", phred([30, 20, 10, 2]), 0),
@@ -125,11 +125,11 @@ def test_scan_bam_small(write_reads):
         (126, Encoding("Illumina 1.5", 64)),
     ],
 )
-def test_detect_encoding(min_char, expected):
+def test_detect_encoding(min_char, expected) -> None:
     assert detect_encoding(min_char) == expected
 
 
 @pytest.mark.parametrize("min_char", [0, 32, 127, 200])
-def test_detect_encoding_out_of_range(min_char):
+def test_detect_encoding_out_of_range(min_char) -> None:
     with pytest.raises(ValueError):
         detect_encoding(min_char)

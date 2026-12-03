@@ -40,11 +40,11 @@ from helpers.golden_results import results_from_report
         ("10-14", "10-14"),
     ],
 )
-def test_format_value(value, text):
+def test_format_value(value, text) -> None:
     assert format_value(value) == text
 
 
-def basic():
+def basic() -> ModuleResult:
     return ModuleResult(
         "Basic Statistics",
         "pass",
@@ -53,7 +53,7 @@ def basic():
     )
 
 
-def dup():
+def dup() -> ModuleResult:
     return ModuleResult(
         "Sequence Duplication Levels",
         "fail",
@@ -63,7 +63,7 @@ def dup():
     )
 
 
-def empty_overrep():
+def empty_overrep() -> ModuleResult:
     cols = ["Sequence", "Count", "Percentage", "Possible Source"]
     schema = {
         "Sequence": pl.String,
@@ -92,16 +92,16 @@ EXPECTED = (
 )
 
 
-def test_render_exact():
+def test_render_exact() -> None:
     assert FASTQC_COMPAT_VERSION == "0.12.1"
     assert render_fastqc_data([basic(), dup(), empty_overrep()]) == EXPECTED
 
 
-def test_render_version_argument():
+def test_render_version_argument() -> None:
     assert render_fastqc_data([basic()], version="9.9.9").startswith("##FastQC\t9.9.9\n")
 
 
-def test_render_nan_and_ints():
+def test_render_nan_and_ints() -> None:
     m = ModuleResult(
         "Per sequence quality scores",
         "pass",
@@ -111,7 +111,7 @@ def test_render_nan_and_ints():
     assert "\n2\t1.0\n3\tNaN\n" in render_fastqc_data([m])
 
 
-def test_render_round_trips_through_parser():
+def test_render_round_trips_through_parser() -> None:
     rep = parse_fastqc_data(render_fastqc_data([basic(), dup(), empty_overrep()]))
     assert list(rep.modules) == [
         "Basic Statistics",
@@ -123,7 +123,7 @@ def test_render_round_trips_through_parser():
     }
 
 
-def test_render_summary_exact():
+def test_render_summary_exact() -> None:
     text = render_summary([basic(), dup(), empty_overrep()], "x.fq")
     assert text == (
         "PASS\tBasic Statistics\tx.fq\n"
@@ -132,14 +132,14 @@ def test_render_summary_exact():
     )
 
 
-def _golden_stems():
+def _golden_stems() -> list[str]:
     from conftest import GOLDEN_DIR
 
     return sorted(d.name for d in GOLDEN_DIR.iterdir() if d.is_dir())
 
 
 @pytest.mark.parametrize("stem", _golden_stems())
-def test_reproduces_golden_files_byte_for_byte(stem):
+def test_reproduces_golden_files_byte_for_byte(stem) -> None:
     """With the original strings as cells, rendering gives back FastQC's exact files."""
     from conftest import GOLDEN_DIR
 
