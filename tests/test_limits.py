@@ -85,5 +85,6 @@ def test_is_ignored() -> None:
     lim = load_limits()
     assert is_ignored(lim, "kmer") is True
     assert is_ignored(lim, "adapter") is False
-    assert is_ignored(lim, "not_a_module") is False
     assert is_ignored(lim, "quality_base_lower") is False  # no "ignore" entry
+    with pytest.raises(KeyError):
+        assert is_ignored(lim, "not_a_module")

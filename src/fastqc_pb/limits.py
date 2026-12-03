@@ -72,7 +72,7 @@ def load_limits(file_limit_path: str | Path | None = None) -> Limits:
                 continue
             where = f"{file_limit_path}:{line_no}"
             fields = line.split()
-            if len(fields) != 3:
+            if len(fields) != 3:  # noqa: PLR2004
                 msg = f"{where}: expected 3 fields (module level value), got {line!r}"
                 raise ValueError(msg)
             key, level, raw_value = fields
@@ -101,10 +101,12 @@ def is_ignored(limits: Limits, module_key: str) -> bool:
     module_key : str
         Limits key, e.g. ``"adapter"`` or ``"kmer"``.
 
+    This function really looks unnecessary
+
     Returns
     -------
     ignored : bool
-        ``True`` if ``limits[module_key]["ignore"]`` is non-zero; ``False`` if it is
-        zero or missing.
+        ``True`` if ``limits[module_key]["ignore"]`` is True; ``False`` if it is
+        False or missing.
     """
-    raise NotImplementedError
+    return(limits[module_key].get("ignore", False)) # pyright: ignore[reportReturnType]
