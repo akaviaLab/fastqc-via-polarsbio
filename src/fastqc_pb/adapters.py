@@ -57,7 +57,21 @@ def parse_named_sequences(text: str) -> list[Adapter]:
         A non-comment line has fewer than two fields.
 
     """
-    raise NotImplementedError
+    lines = text.split("\n")
+    sequences = []
+    for line_num, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        where = f"{line_num}:{line}"
+        fields = [x for x in line.split("\t") if x != ""]
+        if len(fields) != 2:  # noqa: PLR2004
+            msg = f"{where}: expected 2 fields (name sequence), got {line!r}"
+            raise ValueError(msg)
+        _name, _seq = [x.strip() for x in fields]
+        _seq = _seq.upper()
+        sequences.append(Adapter(_name, _seq))
+    return sequences
 
 
 def read_named_sequences(source: str | Path | Traversable) -> list[Adapter]:

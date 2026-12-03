@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Format staged files before committing.
+# Enable once per clone with: git config core.hooksPath .githooks
+set -euo pipefail
+
+BIN="${FASTQC_PB_BIN:-$HOME/miniforge3/envs/fastqc-pb/bin}"
+# GUI git clients (e.g. VS Code) run hooks without the conda env active;
+# markdownlint-cli2 needs the env's `node` on PATH.
+export PATH="$BIN:$PATH"
+
+mapfile -d '' py < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.py')
+mapfile -d '' md < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.md')
+
+if ((${#py[@]})); then
+    "$BIN/ruff" check --fix --quiet -- "${py[@]}"
+    "$BIN/ruff" format --quiet -- "${py[@]}"
+    git add -- "${py[@]}"
+fi
+
+if ((${#md[@]})); then
+    "$BIN/markdownlint-cli2" --fix "${md[@]}"
+    git add -- "${md[@]}"
+fi

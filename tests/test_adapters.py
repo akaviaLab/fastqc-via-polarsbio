@@ -58,7 +58,7 @@ def test_parse_named_sequences_rules() -> None:
 
 
 def test_parse_named_sequences_rejects_single_field() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="expected 2 fields"):
         parse_named_sequences("OnlyAName\n")
 
 

@@ -7,6 +7,9 @@
   `~/miniforge3/envs/fastqc-pb/bin/{python,pytest,ruff}`.
 - Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
 - Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off).
+- Pre-commit hook `.githooks/pre-commit` runs `ruff check --fix`, `ruff format` and
+  `markdownlint-cli2 --fix` on staged files and re-stages them. Enable per clone with
+  `git config core.hooksPath .githooks`.
 - Division of work: Claude writes tests and skeletons (signatures plus docstrings,
   bodies `raise NotImplementedError`); the user writes the implementations. Don't fill in
   `NotImplementedError` bodies unless asked.
