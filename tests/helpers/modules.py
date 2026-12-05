@@ -42,9 +42,11 @@ def run_module(
         What ``compute`` returned.
     """
     cfg = cfg or Config()
+    if limits is None:
+        limits = default_limits()
     adapters = parse_named(Path(str(cfg.adapters_path)))
     tables = reference_tables(reads, cfg, adapters, filename)
-    return module.compute(tables, cfg, limits if limits is not None else default_limits())
+    return module.compute(tables, cfg, limits)
 
 
 def rows(result: ModuleResult) -> list[tuple]:
