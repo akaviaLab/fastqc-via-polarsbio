@@ -61,6 +61,9 @@ Rules (ruff enforces pydocstyle with `convention = "numpy"`; `tests/` is exempt)
   - `Literal[...]` and its aliases (`Format`, `Status`) -> the value set, e.g. `{"pass", "warn", "fail"}`
   - `pl.DataFrame` / `pl.LazyFrame` -> `polars.DataFrame` / `polars.LazyFrame`
   - other aliases (e.g. `Limits`) keep their name
+  - exception: when a function can only return part of a `Literal` alias, list only the
+    values it can return (e.g. `detect_format` is annotated `-> Format` but documents
+    `fmt : {"fastq", "bam"}`, since it never returns `"auto"`)
 - **Defaults:** a `None` default -> `, optional` (drop `None` from the type); any other default ->
   `, default <value>` (e.g. `fmt : {"auto", "fastq", "bam"}, default "auto"`).
 - **Dataclasses** use an `Attributes` section with the same type rules (no `__init__` docstring).

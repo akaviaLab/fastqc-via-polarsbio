@@ -42,8 +42,8 @@ def detect_format(path: str | Path) -> Format:
 
     Returns
     -------
-    fmt : {"auto", "fastq", "bam"}
-        ``"bam"`` for ``.bam``; ``"fastq"`` for ``.fastq``, ``.fq`` and their
+    fmt : {"fastq", "bam"}
+        Never ``"auto"``. ``"bam"`` for ``.bam``; ``"fastq"`` for ``.fastq``, ``.fq`` and their
         ``.gz`` / ``.bgz`` variants.
 
     Raises
