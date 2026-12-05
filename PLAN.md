@@ -34,8 +34,8 @@ pyproject.toml         package `fastqc_pb`, console script `fastqc-pb = fastqc_p
 .gitignore             tests/data/nfcore/ cache, outputs
 src/fastqc_pb/
   __init__.py          __version__
-  config.py            @dataclass Config(nogroup=False, threads=None, adapters_path=None,
-                       contaminants_path=None, limits_path=None, dup_unique_limit=100_000, fmt="auto")
+  config.py            @dataclass Config(nogroup=False, threads=None, adapters_path=DEFAULT_ADAPTERS_FILE,
+                       contaminants_path=DEFAULT_CONTAMINANTS_FILE, limits_path=None, dup_unique_limit=100_000, fmt="auto")
   types.py             Status = Literal["pass","warn","fail"]; @dataclass ModuleResult(name, status,
                        columns: list[str], table: pl.DataFrame, extra: dict)  # extra: e.g. "#Total Deduplicated Percentage"
   reader.py            scan_reads(path, fmt="auto") -> pl.LazyFrame   # fastq/fastq.gz/bgz/bam; BAM reverse-strand reads revcomped like FastQC
@@ -44,7 +44,7 @@ src/fastqc_pb/
                        compute_tables(lf, cfg, adapters) -> Tables ; merge_tables(a, b) -> Tables
   grouping.py          base_groups(max_len: int, nogroup: bool) -> list[tuple[int, int]]   # FastQC's exact bins
   limits.py            DEFAULT_LIMITS: dict ; load_limits(path|None) -> dict (parses the file itself)
-  adapters.py          read_named_sequences(path|resource) -> list[Adapter(name, seq)] ; DEFAULT_ADAPTERS_FILE, DEFAULT_CONTAMINANTS_FILE
+  adapters.py          read_named_sequences(path|resource) -> list[Adapter(name, seq)] (defaults: config.DEFAULT_ADAPTERS_FILE / DEFAULT_CONTAMINANTS_FILE)
   modules/__init__.py  MODULE_ORDER (FastQC order) ; run_all(tables, cfg) -> list[ModuleResult]
   modules/{basic_stats, per_base_quality, per_tile_quality, per_seq_quality, per_base_content,
            per_seq_gc, n_content, length_dist, duplication, overrepresented, adapter_content}.py

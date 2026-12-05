@@ -25,7 +25,7 @@ def find_contaminant(seq: str, contaminants: list[Adapter]) -> str:
     seq : str
         The overrepresented sequence.
     contaminants : list of Adapter
-        From ``read_named_sequences(cfg.contaminants_path or DEFAULT_CONTAMINANTS_FILE)``.
+        From ``read_named_sequences(cfg.contaminants_path)``.
 
     Returns
     -------
@@ -48,7 +48,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         ``name=NAME``, ``columns=COLUMNS``. Rows sorted by count descending (ties:
         sequence ascending). ``Count`` is an int, ``Percentage`` a float, and
         ``Possible Source`` comes from :func:`find_contaminant` with
-        ``read_named_sequences(cfg.contaminants_path or DEFAULT_CONTAMINANTS_FILE)``. The
+        ``read_named_sequences(cfg.contaminants_path)``. The
         table may be empty; the module is still reported.
 
         ``status``: ``"fail"`` if the top percentage is > ``overrepresented.error``;

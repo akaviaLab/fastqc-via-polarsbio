@@ -12,7 +12,7 @@ def run(path: str | Path, cfg: Config | None = None) -> list[ModuleResult]:
     """Run the whole QC pipeline on one file.
 
     ``scan_reads`` -> ``compute_tables``
-    (with ``read_named_sequences(cfg.adapters_path or DEFAULT_ADAPTERS_FILE)``) ->
+    (with ``read_named_sequences(cfg.adapters_path)``) ->
     ``run_all`` (with ``load_limits(cfg.limits_path)``). ``cfg.threads`` sets the
     polars / polars-bio thread count when given.
 

@@ -4,13 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from fastqc_pb.adapters import (
-    DEFAULT_ADAPTERS_FILE,
-    DEFAULT_CONTAMINANTS_FILE,
-    Adapter,
-    parse_named_sequences,
-    read_named_sequences,
-)
+from fastqc_pb.adapters import Adapter, parse_named_sequences, read_named_sequences
+from fastqc_pb.config import DEFAULT_ADAPTERS_FILE, DEFAULT_CONTAMINANTS_FILE
 from helpers.fastqc_install import fastqc_config_dir, needs_fastqc
 
 FASTQC_ADAPTER_NAMES = [

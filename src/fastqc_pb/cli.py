@@ -6,7 +6,9 @@ import argparse
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """The command-line parser. Options are named like FastQC's where they exist::
+    """Build the command-line parser.
+
+    Options are named like FastQC's where they exist::
 
         fastqc-pb FILE [FILE ...] [-o DIR] [--nogroup] [-t N] [-f {fastq,bam}]
                   [--adapters F] [--contaminants F] [--limits F] [-q] [--version]
@@ -40,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
         0 if every file was processed; 1 if any file failed or ``-o`` does not
         exist; 2 for a usage error (argparse's default, raised as ``SystemExit(2)``).
     """
+    # When building Config: if --adapters / --contaminants is not given, leave
+    # adapters_path / contaminants_path out instead of passing None, so Config's
+    # defaults (the bundled DEFAULT_ADAPTERS_FILE / DEFAULT_CONTAMINANTS_FILE) apply.
     raise NotImplementedError
 
 

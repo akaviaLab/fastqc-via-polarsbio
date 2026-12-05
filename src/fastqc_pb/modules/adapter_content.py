@@ -21,7 +21,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     -------
     result : ModuleResult
         ``name=NAME``. ``columns`` is ``["Position", *adapter names in list order]``
-        (adapters from ``read_named_sequences(cfg.adapters_path or DEFAULT_ADAPTERS_FILE)``;
+        (adapters from ``read_named_sequences(cfg.adapters_path)``;
         ``adapter_pos`` holds the same names). One row per bin; ``Position`` is a group label,
         the rest are floats.
 

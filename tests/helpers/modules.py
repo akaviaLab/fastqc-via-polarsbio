@@ -29,8 +29,8 @@ def run_module(
     reads : list of Read
         Input reads.
     cfg : Config, optional
-        ``None`` means ``Config()``. If ``cfg.adapters_path`` is set, the tables are built
-        with those adapters too.
+        ``None`` means ``Config()``. The tables are built with the adapters from
+        ``cfg.adapters_path``.
     limits : Limits, optional
         ``None`` means a fresh copy of the defaults.
     filename : str, default "test.fastq"
@@ -42,7 +42,7 @@ def run_module(
         What ``compute`` returned.
     """
     cfg = cfg or Config()
-    adapters = parse_named(Path(cfg.adapters_path)) if cfg.adapters_path else None
+    adapters = parse_named(Path(str(cfg.adapters_path)))
     tables = reference_tables(reads, cfg, adapters, filename)
     return module.compute(tables, cfg, limits if limits is not None else default_limits())
 

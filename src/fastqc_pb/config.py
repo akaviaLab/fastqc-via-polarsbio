@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 Format = Literal["auto", "fastq", "bam"]
+
+DEFAULT_ADAPTERS_FILE = files("fastqc_pb") / "data" / "adapters.tsv"
+DEFAULT_CONTAMINANTS_FILE = files("fastqc_pb") / "data" / "contaminants.tsv"
 
 
 @dataclass
@@ -19,10 +26,12 @@ class Config:
         Disable base grouping for reads >50bp (FastQC ``--nogroup``).
     threads : int, optional
         Number of threads for polars / polars-bio. ``None`` = library default.
-    adapters_path : Path, optional
-        Custom adapter list (FastQC ``--adapters`` format: ``name<TAB>seq``).
-    contaminants_path : Path, optional
-        Custom contaminant list (FastQC ``--contaminants`` format).
+    adapters_path : Path or Traversable, default DEFAULT_ADAPTERS_FILE
+        Adapter list (FastQC ``--adapters`` format: ``name<TAB>seq``). Defaults to the
+        bundled copy of FastQC's list, :data:`DEFAULT_ADAPTERS_FILE`.
+    contaminants_path : Path or Traversable, default DEFAULT_CONTAMINANTS_FILE
+        Contaminant list (FastQC ``--contaminants`` format). Defaults to the bundled copy
+        of FastQC's list, :data:`DEFAULT_CONTAMINANTS_FILE`.
     limits_path : Path, optional
         Custom limits file (FastQC ``--limits`` format).
     dup_unique_limit : int, default 100_000
@@ -34,8 +43,8 @@ class Config:
 
     nogroup: bool = False
     threads: int | None = None
-    adapters_path: Path | None = None
-    contaminants_path: Path | None = None
+    adapters_path: Path | Traversable = DEFAULT_ADAPTERS_FILE
+    contaminants_path: Path | Traversable = DEFAULT_CONTAMINANTS_FILE
     limits_path: Path | None = None
     dup_unique_limit: int = 100_000
     fmt: Format = "auto"

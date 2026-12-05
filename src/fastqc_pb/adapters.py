@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
-
-DEFAULT_ADAPTERS_FILE = files("fastqc_pb") / "data" / "adapters.tsv"
-DEFAULT_CONTAMINANTS_FILE = files("fastqc_pb") / "data" / "contaminants.tsv"
 
 
 @dataclass(frozen=True)
@@ -77,15 +73,15 @@ def parse_named_sequences(text: str) -> list[Adapter]:
 def read_named_sequences(source: str | Path | Traversable) -> list[Adapter]:
     """Read and parse an adapter or contaminant file.
 
-    Callers pick the default themselves, e.g.
-    ``read_named_sequences(cfg.adapters_path or DEFAULT_ADAPTERS_FILE)``.
+    Callers pass the path from the config, e.g. ``read_named_sequences(cfg.adapters_path)``;
+    :class:`~fastqc_pb.config.Config` supplies the bundled defaults.
 
     Parameters
     ----------
     source : str, Path or Traversable
         A user file (FastQC ``--adapters`` / ``--contaminants``), or a bundled
-        resource such as :data:`DEFAULT_ADAPTERS_FILE` or
-        :data:`DEFAULT_CONTAMINANTS_FILE`.
+        resource such as :data:`~fastqc_pb.config.DEFAULT_ADAPTERS_FILE` or
+        :data:`~fastqc_pb.config.DEFAULT_CONTAMINANTS_FILE`.
 
     Returns
     -------
