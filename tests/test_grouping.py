@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from fastqc_pb.grouping import base_groups, group_label, linear_interval
+from fastqc_pb.grouping import TOO_BIG_READ, base_groups, group_label, linear_interval
 
 FASTQC_GROUPS = json.loads((Path(__file__).parent / "data" / "fastqc_base_groups.json").read_text())
 FASTQC_LENGTHS = sorted(int(k) for k in FASTQC_GROUPS if not k.startswith("_"))
@@ -19,6 +19,12 @@ FASTQC_LENGTHS = sorted(int(k) for k in FASTQC_GROUPS if not k.startswith("_"))
 )
 def test_linear_interval(max_len, interval) -> None:
     assert linear_interval(max_len) == interval
+
+
+def test_linear_interval_too_large() -> None:
+    """Test that a file larger than TOO_BIG_READ raises an error."""
+    with pytest.raises(ValueError, match="Reads seem too big"):
+        linear_interval(TOO_BIG_READ)
 
 
 @pytest.mark.parametrize("max_len", FASTQC_LENGTHS)
