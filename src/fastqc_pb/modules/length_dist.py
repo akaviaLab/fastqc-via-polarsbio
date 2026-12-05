@@ -12,7 +12,7 @@ COLUMNS = ["Length", "Count"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Sequence Length Distribution: histogram of read lengths.
+    """Compute the Sequence Length Distribution module (histogram of read lengths).
 
     Returns
     -------

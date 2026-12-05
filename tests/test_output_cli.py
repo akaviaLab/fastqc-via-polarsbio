@@ -239,8 +239,8 @@ def test_console_script(inputs, tmp_path) -> None:
     exe = Path(sys.executable).with_name("fastqc-pb")
     if not exe.exists():
         pytest.skip("console script not installed (pip install -e .)")
-    assert subprocess.run([str(exe), "--help"], capture_output=True).returncode == 0
-    res = subprocess.run(
+    assert subprocess.run([str(exe), "--help"], capture_output=True).returncode == 0  # noqa: S603
+    res = subprocess.run(  # noqa: S603
         [str(exe), str(inputs / "uniform_q30.fastq"), "-o", str(tmp_path)],
         capture_output=True,
         text=True,

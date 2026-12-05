@@ -135,7 +135,7 @@ class Tables:
 
 
 def tile_header(name: str, description: str | None) -> str:
-    """The header text FastQC searches for a tile (its ``Sequence.getID()``).
+    """Build the header text FastQC searches for a tile (its ``Sequence.getID()``).
 
     Parameters
     ----------
@@ -172,7 +172,7 @@ def tile_split_position(header: str) -> int | None:
 
 
 def parse_tile(header: str, split_position: int) -> int | None:
-    """The tile number in one header, like FastQC's ``Integer.parseInt``.
+    """Parse the tile number from one header, like FastQC's ``Integer.parseInt``.
 
     Parameters
     ----------

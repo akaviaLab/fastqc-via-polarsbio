@@ -12,7 +12,7 @@ from helpers.modules import rows, run_module
 
 
 def gc_reads(length: int, gc: int, n: int, seed: int = 0) -> list[Read]:
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311
     reads = []
     for i in range(n):
         bases = [rng.choice("GC") for _ in range(gc)] + [

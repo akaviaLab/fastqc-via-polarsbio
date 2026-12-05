@@ -86,7 +86,7 @@ def level_slot(dup_level: int) -> int:
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Sequence Duplication Levels, from ``tables.dup_counts``.
+    """Compute the Sequence Duplication Levels module from ``tables.dup_counts``.
 
     1. ``collated[d]`` = how many distinct seqs occur exactly ``d`` times.
     2. For each ``d``: ``c = corrected_count(dup_count_at_limit, total_reads, d, collated[d])``.

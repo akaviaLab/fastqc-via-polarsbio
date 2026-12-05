@@ -12,7 +12,7 @@ COLUMNS = ["Quality", "Count"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Per sequence quality scores: histogram of per-read mean quality.
+    """Compute the Per sequence quality scores module (histogram of per-read mean quality).
 
     A read's quality is ``mean_qchar - offset``, where ``mean_qchar`` is already floored.
     Length-0 reads are excluded.

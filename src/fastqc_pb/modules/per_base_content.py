@@ -12,7 +12,7 @@ COLUMNS = ["Base", "G", "A", "T", "C"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Per base sequence content.
+    """Compute the Per base sequence content module.
 
     For each bin (``base_groups(max_length, cfg.nogroup)``), sum the counts of each base
     over its positions. Each percentage is ``base / (G+A+T+C) * 100`` (N excluded); a bin

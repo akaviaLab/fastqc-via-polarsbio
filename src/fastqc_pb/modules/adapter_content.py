@@ -11,7 +11,9 @@ NAME = "Adapter Content"
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Adapter Content: cumulative % of reads containing each adapter at or before each position.
+    """Compute the Adapter Content module.
+
+    Cumulative % of reads containing each adapter at or before each position.
 
     Per position ``p`` and adapter: ``(reads with first_pos <= p) / total_reads * 100``.
     Positions run from ``1`` to ``max_length - longest_adapter_len + 1`` and are binned

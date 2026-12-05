@@ -44,13 +44,13 @@ def rand_seq(rng: random.Random, n: int, gc: float = 0.5) -> str:
 
 def uniform_q30() -> list[Read]:
     """150 random 50bp reads, every base Q30 (``'?'``, so the encoding is Sanger)."""
-    rng = random.Random(1)
+    rng = random.Random(1)  # noqa: S311
     return [Read(f"u{i}", rand_seq(rng, 50), phred(30, 50)) for i in range(150)]
 
 
 def mixed_lengths() -> list[Read]:
     """200 reads: one of length 0, the rest 20-60bp, random Q20-38."""
-    rng = random.Random(2)
+    rng = random.Random(2)  # noqa: S311
     reads = [Read("m0", "", "")]
     for i in range(1, 200):
         n = rng.randint(20, 60)
@@ -62,7 +62,7 @@ def mixed_lengths() -> list[Read]:
 
 def n_heavy() -> list[Read]:
     """200 x 40bp, Q35. Position 5 is N in 30% of reads, position 20 in 8% (N bases Q2)."""
-    rng = random.Random(3)
+    rng = random.Random(3)  # noqa: S311
     reads = []
     for i in range(200):
         seq = list(rand_seq(rng, 40))
@@ -77,7 +77,7 @@ def n_heavy() -> list[Read]:
 
 def phred64() -> list[Read]:
     """150 x 40bp in Illumina 1.5 encoding (offset 64, Phred 2-40, so min char ``'B'``)."""
-    rng = random.Random(4)
+    rng = random.Random(4)  # noqa: S311
     return [
         Read(f"p{i}", rand_seq(rng, 40), phred([rng.randint(2, 40) for _ in range(40)], offset=64))
         for i in range(150)
@@ -86,7 +86,7 @@ def phred64() -> list[Read]:
 
 def illumina_tiles() -> list[Read]:
     """300 x 50bp with Casava 1.8 names on tiles 1101/1102/1103; tile 1103 is Q20, others Q36."""
-    rng = random.Random(5)
+    rng = random.Random(5)  # noqa: S311
     reads = []
     for i in range(300):
         tile = (1101, 1102, 1103)[i % 3]
@@ -102,7 +102,7 @@ def sra_tiles() -> list[Read]:
     ``@SRR000001.{i} SIM:1:FCX:2:{tile}:{x}:{y}/1``, tiles 2101/2102; tile 2102 is Q22, the
     other Q34 (like the nf-core test files, whose names alone carry no tile).
     """
-    rng = random.Random(12)
+    rng = random.Random(12)  # noqa: S311
     reads = []
     for i in range(150):
         tile = 2101 + i % 2
@@ -114,7 +114,7 @@ def sra_tiles() -> list[Read]:
 
 def adapter_tail() -> list[Read]:
     """200 x 60bp, Q30. 20% of reads carry the Illumina Universal adapter from position 41."""
-    rng = random.Random(6)
+    rng = random.Random(6)  # noqa: S311
     reads = []
     for i in range(200):
         seq = rand_seq(rng, 60)
@@ -130,7 +130,7 @@ DUPLICATE_MULTIPLICITIES = [(1, 50), (2, 20), (5, 10), (20, 2)]
 
 def duplicates() -> list[Read]:
     """180 x 50bp reads, Q30: 50 seqs x1, 20 seqs x2, 10 seqs x5, 2 seqs x20, shuffled."""
-    rng = random.Random(7)
+    rng = random.Random(7)  # noqa: S311
     seqs = []
     for copies, distinct in DUPLICATE_MULTIPLICITIES:
         for _ in range(distinct):
@@ -141,7 +141,7 @@ def duplicates() -> list[Read]:
 
 def overrepresented() -> list[Read]:
     """1000 x 50bp, Q30: one sequence 20 times (2%), the other 980 unique."""
-    rng = random.Random(8)
+    rng = random.Random(8)  # noqa: S311
     hot = rand_seq(rng, 50)
     seqs = [hot] * 20 + [rand_seq(rng, 50) for _ in range(980)]
     rng.shuffle(seqs)
@@ -150,7 +150,7 @@ def overrepresented() -> list[Read]:
 
 def gc_skewed() -> list[Read]:
     """400 x 100bp, Q30: 300 reads at ~70% GC and 100 at ~30% GC (bimodal)."""
-    rng = random.Random(9)
+    rng = random.Random(9)  # noqa: S311
     seqs = [rand_seq(rng, 100, 0.7) for _ in range(300)] + [
         rand_seq(rng, 100, 0.3) for _ in range(100)
     ]
@@ -160,7 +160,7 @@ def gc_skewed() -> list[Read]:
 
 def long_reads_200bp() -> list[Read]:
     """150 x 200bp (triggers grouping, interval 5); quality falls from ~Q38 to ~Q15."""
-    rng = random.Random(10)
+    rng = random.Random(10)  # noqa: S311
     reads = []
     for i in range(150):
         qual = [max(2, min(40, 38 - (p * 23) // 200 + rng.randint(-3, 3))) for p in range(200)]
@@ -178,7 +178,7 @@ def bam_reads() -> list[Read]:
 
     ``flag`` follows :data:`BAM_FLAGS`; see :func:`bam_records` for what is stored.
     """
-    rng = random.Random(11)
+    rng = random.Random(11)  # noqa: S311
     reads = []
     for i in range(150):
         qual = phred([max(2, 38 - p + rng.randint(-2, 2)) for p in range(40)])

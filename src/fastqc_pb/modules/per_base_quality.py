@@ -20,7 +20,7 @@ COLUMNS = [
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Per base sequence quality.
+    """Compute the Per base sequence quality module.
 
     Phred = ``qchar - tables.encoding.offset``. For each **position**: the mean, plus
     percentiles 50/25/75/10/90 from ``_common.phred_percentile``. A bin's value is the

@@ -132,7 +132,7 @@ def write_fastq(path: str | Path, reads: Iterable[Read], compress: str | None = 
             gz.write(text)
     elif compress == "bgzf":
         with open(path, "wb") as out:
-            subprocess.run(
+            subprocess.run(  # noqa: S603
                 [_bgzip(), "-c", "-i", "-I", f"{path}.gzi"],
                 input=text,
                 stdout=out,

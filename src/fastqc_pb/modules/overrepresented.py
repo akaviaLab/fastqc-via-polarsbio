@@ -37,7 +37,7 @@ def find_contaminant(seq: str, contaminants: list[Adapter]) -> str:
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Overrepresented sequences.
+    """Compute the Overrepresented sequences module.
 
     Keep the sequences in ``dup_counts`` with
     ``count / total_reads * 100 > overrepresented.warn``.

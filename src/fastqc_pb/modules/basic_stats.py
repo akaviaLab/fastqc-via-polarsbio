@@ -35,7 +35,7 @@ def format_total_bases(n: int) -> str:
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Basic Statistics.
+    """Compute the Basic Statistics module.
 
     Returns
     -------

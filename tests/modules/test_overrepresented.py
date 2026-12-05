@@ -20,7 +20,7 @@ def rand(rng, n=50) -> str:
 
 
 def build(counts: dict[str, int], total: int, seed=1) -> list[Read]:
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311
     seqs = [s for s, n in counts.items() for _ in range(n)]
     seqs += [rand(rng) for _ in range(total - len(seqs))]
     rng.shuffle(seqs)
@@ -58,7 +58,7 @@ def test_ties_sorted_by_sequence() -> None:
 
 
 def test_long_reads_truncated_to_50() -> None:
-    rng = random.Random(3)
+    rng = random.Random(3)  # noqa: S311
     head = rand(rng, 50)
     reads = [Read(f"r{i}", head + rand(rng, 50), phred(30, 100)) for i in range(20)]
     reads += [Read(f"u{i}", rand(rng, 100), phred(30, 100)) for i in range(980)]

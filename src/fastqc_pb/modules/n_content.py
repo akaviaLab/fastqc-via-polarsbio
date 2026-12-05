@@ -12,7 +12,7 @@ COLUMNS = ["Base", "N-Count"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Per base N content.
+    """Compute the Per base N content module.
 
     For each bin (``base_groups(max_length, cfg.nogroup)``): ``N / (A+C+G+T+N) * 100``,
     with counts summed over the bin's positions.

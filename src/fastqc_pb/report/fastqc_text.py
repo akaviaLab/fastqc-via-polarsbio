@@ -30,7 +30,9 @@ def format_value(v: object) -> str:
 
 
 def render_fastqc_data(results: list[ModuleResult], version: str = FASTQC_COMPAT_VERSION) -> str:
-    r"""Render ``fastqc_data.txt``::
+    r"""Render ``fastqc_data.txt``.
+
+    The layout is::
 
         ##FastQC\t0.12.1
         >>Basic Statistics\tpass

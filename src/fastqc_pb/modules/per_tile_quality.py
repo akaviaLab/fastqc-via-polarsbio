@@ -12,7 +12,7 @@ COLUMNS = ["Tile", "Base", "Mean"]
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
-    """Per tile sequence quality.
+    """Compute the Per tile sequence quality module.
 
     FastQC 0.12.1's ``PerTileQualityScores.getPercentages`` (checked with ``javap`` and
     exactly against the goldens):

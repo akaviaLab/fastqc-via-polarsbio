@@ -27,11 +27,11 @@ INPUTS = [
 
 
 def run_multiqc(exe, src, out) -> tuple[dict[str, dict[str, str]], set[str]]:
-    res = subprocess.run(
+    res = subprocess.run(  # noqa: S603
         [exe, "-q", "-f", "--no-ai", "-o", str(out), str(src)], capture_output=True, text=True
     )
     if res.returncode != 0 and "--no-ai" in res.stderr:
-        res = subprocess.run(
+        res = subprocess.run(  # noqa: S603
             [exe, "-q", "-f", "-o", str(out), str(src)], capture_output=True, text=True
         )
     assert res.returncode == 0, res.stderr

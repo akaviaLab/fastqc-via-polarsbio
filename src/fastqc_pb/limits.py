@@ -109,4 +109,4 @@ def is_ignored(limits: Limits, module_key: str) -> bool:
         ``True`` if ``limits[module_key]["ignore"]`` is True; ``False`` if it is
         False or missing.
     """
-    return(limits[module_key].get("ignore", False)) # pyright: ignore[reportReturnType]
+    return limits[module_key].get("ignore", False)  # pyright: ignore[reportReturnType]

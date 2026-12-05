@@ -48,7 +48,7 @@ def gc_model(read_length: int) -> list[list[tuple[int, float]]]:
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
-    """Per sequence GC content.
+    """Compute the Per sequence GC content module.
 
     Each read in ``read_hist`` adds ``count * weight`` to the bins from
     ``gc_model(length)[gc_count]``. Length-0 reads are skipped.
