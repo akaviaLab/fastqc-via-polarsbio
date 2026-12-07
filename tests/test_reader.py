@@ -74,6 +74,69 @@ def test_scan_explicit_format_overrides_extension(write_reads) -> None:
     assert scan_reads(path, fmt="fastq").collect()["sequence"].to_list() == ["ACGT"]
 
 
+@pytest.mark.parametrize(
+    ("fname", "fmt"),
+    [
+        ("uniform_q30.fastq", "fastq"),
+        ("uniform_q30_gz.fastq.gz", "fastq"),
+        ("uniform_q30_bgzf.fastq.gz", "fastq"),
+        ("reads_bam.bam", "bam"),
+    ],
+)
+def test_scan_explicit_format_matches_auto(synthetic_dir, fname, fmt) -> None:
+    path = synthetic_dir / fname
+    explicit = scan_reads(path, fmt=fmt).collect()
+    assert tuple(explicit.columns) == READ_COLUMNS
+    assert explicit.equals(scan_reads(path).collect())
+
+
+def test_scan_explicit_bam_overrides_extension(write_reads) -> None:
+    stored = [Read("fwd", "AACG", "IIII", 0), Read("rev", revcomp("AACG"), "#+5?", 16)]
+    path = write_reads(stored, "x.bam")
+    path = path.rename(path.with_name("reads.dat"))
+    with pytest.raises(ValueError):
+        scan_reads(path)
+    df = scan_reads(path, fmt="bam").collect()
+    assert df["sequence"].to_list() == ["AACG", "AACG"]
+    assert df["quality_scores"].to_list() == ["IIII", "?5+#"]
+
+
+def test_scan_explicit_fastq_overrides_bam_extension(write_reads) -> None:
+    path = write_reads([Read("a", "ACGT", "IIII")], "reads.fastq")
+    path = path.rename(path.with_name("reads.bam"))
+    df = scan_reads(path, fmt="fastq").collect()
+    assert df["sequence"].to_list() == ["ACGT"]
+
+
+@pytest.mark.parametrize(
+    ("fname", "fmt"),
+    [
+        ("reads_bam.bam", "fastq"),
+        ("uniform_q30.fastq", "bam"),
+        ("uniform_q30_gz.fastq.gz", "bam"),
+        ("uniform_q30_bgzf.fastq.gz", "bam"),
+    ],
+)
+def test_scan_wrong_explicit_format_fails(synthetic_dir, fname, fmt) -> None:
+    # polars-bio scans lazily, so the error surfaces on collect at the latest
+    with pytest.raises(pl.exceptions.ComputeError):
+        scan_reads(synthetic_dir / fname, fmt=fmt).collect()
+
+
+@pytest.mark.parametrize(
+    ("reads", "real_name", "fake_name"),
+    [
+        ([Read("a", "ACGT", "IIII")], "r.fastq", "r.bam"),
+        ([Read("a", "ACGT", "IIII", 0)], "r.bam", "r.fastq"),
+    ],
+)
+def test_scan_misnamed_file_fails_with_auto(write_reads, reads, real_name, fake_name) -> None:
+    path = write_reads(reads, real_name)
+    path = path.rename(path.with_name(fake_name))
+    with pytest.raises(pl.exceptions.ComputeError):
+        scan_reads(path).collect()
+
+
 def test_scan_missing_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         scan_reads(tmp_path / "nope.fastq")
