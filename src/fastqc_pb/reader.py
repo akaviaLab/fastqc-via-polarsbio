@@ -110,12 +110,13 @@ def scan_reads(read_path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
         ``fmt="auto"`` and the format cannot be determined, or ``fmt`` is not one of
         ``"auto"``, ``"fastq"``, ``"bam"``.
     """
+    if not Path(read_path).is_file():
+        msg = f"Couldn't find file {read_path}"
+        raise FileNotFoundError(msg)
+
     if fmt == "auto":
         fmt = detect_format(read_path)
 
-    if not Path(read_path).resolve().is_file():
-        msg = f"Couldn't find file {read_path}"
-        raise FileNotFoundError(msg)
     reads: pl.LazyFrame
     if fmt == "fastq":
         reads = pb.scan_fastq(str(read_path))
