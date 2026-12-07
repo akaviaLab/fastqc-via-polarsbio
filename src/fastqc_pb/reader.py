@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
 
 import polars as pl
 import polars_bio as pb
@@ -37,9 +36,13 @@ class Encoding:
 def detect_format(file_path: str | Path) -> Format:
     """Guess the input format from the file name.
 
+    Only the last suffix counts (after removing one ``.gz`` / ``.bgz``), so
+    ``sample.sorted.bam`` is BAM, while ``x.fastq.bz2`` and ``x.bam.gz`` are rejected.
+    The name is treated as a local path, not a URL.
+
     Parameters
     ----------
-    path : str or Path
+    file_path : str or Path
         Input file. Only its name is looked at.
 
     Returns
@@ -53,18 +56,16 @@ def detect_format(file_path: str | Path) -> Format:
     ValueError
         The extension is not recognised.
     """
-    if isinstance(file_path, str):
-        file_suffixes = Path(urlparse(file_path).path).suffixes
-    else:
-        file_suffixes = file_path.suffixes
-    if ".bam" in file_suffixes:
-        fmt = "bam"
-    elif ".fastq" in file_suffixes or ".fq" in file_suffixes:
-        fmt = "fastq"
-    else:
-        msg = f"Unknown file format for file {file_path} with suffixes {file_suffixes}"
-        raise ValueError(msg)
-    return fmt
+    file_suffixes = Path(file_path).suffixes
+    if file_suffixes[-1:] == [".bam"]:
+        return "bam"
+    # Strip one compression suffix, then the remaining last suffix must be FASTQ.
+    if file_suffixes[-1:] in ([".gz"], [".bgz"]):
+        file_suffixes = file_suffixes[:-1]
+    if file_suffixes[-1:] in ([".fastq"], [".fq"]):
+        return "fastq"
+    msg = f"Unknown file format for file {file_path} with suffixes {file_suffixes}"
+    raise ValueError(msg)
 
 
 def scan_reads(read_path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
@@ -84,10 +85,13 @@ def scan_reads(read_path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     * **every** record is kept: unmapped (``0x4``), secondary (``0x100``) and
       supplementary (``0x800``) included.
 
+    Only local files are supported. polars-bio can read remote URLs (``s3://``,
+    ``gs://``, ``https://``), but this version rejects them with ``FileNotFoundError``.
+
     Parameters
     ----------
     read_path : str or Path
-        FASTQ (plain, ``.gz`` or ``.bgz``) or BAM file.
+        Local FASTQ (plain, ``.gz`` or ``.bgz``) or BAM file.
     fmt : {"auto", "fastq", "bam"}, default "auto"
         ``"fastq"``, ``"bam"``, or ``"auto"`` to use :func:`detect_format`.
 
@@ -101,7 +105,7 @@ def scan_reads(read_path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     Raises
     ------
     FileNotFoundError
-        ``file_path`` does not exist.
+        ``read_path`` does not exist.
     ValueError
         ``fmt="auto"`` and the format cannot be determined, or ``fmt`` is not one of
         ``"auto"``, ``"fastq"``, ``"bam"``.
