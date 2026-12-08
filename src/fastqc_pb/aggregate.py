@@ -227,7 +227,16 @@ def compute_tables(
     # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
     # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
     # This is inefficient, since I'd have to sort each read and keep it in memory
-    # A better way would look something like
+    # A better way would apply something like min after calculating qPOS table something like
+    # q = pl.col("quality_scores").str.split("")
+    # lf.select(qchar = q,
+    # position=pl.int_ranges(1, pl.col("quality_scores").str.len_bytes() + 1, dtype=pl.UInt32))
+    # set up each query for each table as a function that takes LazyFrame
+    # and return LazyFrame.
+    # Then run pl.collect_all on the list of LazyFrames returned by the
+    # functions
+    # pos_qual, pos_base = pl.collect_all([pos_qual_query(lf),
+    # pos_base_query(lf)])
     raise NotImplementedError
 
 
