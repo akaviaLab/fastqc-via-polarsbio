@@ -19,7 +19,7 @@ Every module is derived from **mergeable count tables**, built in `aggregate.py`
 | Table | Columns | Feeds |
 | --- | --- | --- |
 | `read_hist` | length, gc_count, n_count, mean_q → count | basic stats, per-seq quality, per-seq GC, length dist |
-| `pos_qual` | position, phred → count | per-base quality, encoding |
+| `pos_qual` | position, phred → count | per-base quality |
 | `pos_base` | position, base → count | per-base content, N content |
 | `tile_pos_qual` | tile, position → sum_q, n | per-tile |
 | `adapter_pos` | adapter, position → count | adapter content |
@@ -40,8 +40,9 @@ src/fastqc_pb/
                        columns: list[str], table: pl.DataFrame, extra: dict)  # extra: e.g. "#Total Deduplicated Percentage"
   reader.py            scan_reads(path, fmt="auto") -> pl.LazyFrame   # fastq/fastq.gz/bgz/bam; BAM reverse-strand reads revcomped like FastQC
                        detect_encoding(min_char: int) -> Encoding(name: str, offset: int)
-  aggregate.py         @dataclass Tables(...6 tables above..., total_reads, filename, encoding)
-                       compute_tables(lf, cfg, adapters) -> Tables ; merge_tables(a, b) -> Tables
+  aggregate.py         @dataclass Tables(...6 tables above..., total_reads, min_qchar, filename, ...)
+                       Tables.encoding property = detect_encoding(min_qchar), Sanger if None
+                       compute_tables(lf, cfg, adapters, filename, start_index=0) -> Tables ; merge_tables(a, b, dup_unique_limit=100_000) -> Tables
   grouping.py          base_groups(max_len: int, nogroup: bool) -> list[tuple[int, int]]   # FastQC's exact bins
   limits.py            DEFAULT_LIMITS: dict ; load_limits(path|None) -> dict (parses the file itself)
   adapters.py          read_named_sequences(path|resource) -> list[Adapter(name, seq)] (defaults: config.DEFAULT_ADAPTERS_FILE / DEFAULT_CONTAMINANTS_FILE)
