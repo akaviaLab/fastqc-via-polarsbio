@@ -53,7 +53,7 @@ class Tables:
         ``(length, gc_count, n_count, mean_qchar)``. Feeds Basic Statistics,
         Per sequence quality, Per sequence GC content and Sequence Length Distribution.
     pos_qual : polars.DataFrame
-        ``(position, qchar) -> count``. Feeds Per base sequence quality and encoding.
+        ``(position, qchar) -> count`` over all reads. Feeds Per base sequence quality and encoding.
     pos_base : polars.DataFrame
         ``(position, base) -> count`` with ``base`` in ``A C G T N`` (uppercase;
         lowercase input is uppercased; other characters are not counted).
@@ -224,6 +224,10 @@ def compute_tables(
     tables : Tables
         The aggregates for these reads.
     """
+    # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
+    # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
+    # This is inefficient, since I'd have to sort each read and keep it in memory
+    # A better way would look something like
     raise NotImplementedError
 
 

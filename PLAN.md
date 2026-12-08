@@ -19,7 +19,7 @@ Every module is derived from **mergeable count tables**, built in `aggregate.py`
 | Table | Columns | Feeds |
 | --- | --- | --- |
 | `read_hist` | length, gc_count, n_count, mean_q → count | basic stats, per-seq quality, per-seq GC, length dist |
-| `pos_qual` | position, phred → count | per-base quality |
+| `pos_qual` | position, phred → count | per-base quality, encoding |
 | `pos_base` | position, base → count | per-base content, N content |
 | `tile_pos_qual` | tile, position → sum_q, n | per-tile |
 | `adapter_pos` | adapter, position → count | adapter content |
