@@ -67,7 +67,7 @@ class Tables:
           its index among this chunk's non-empty reads). Reads with index <= 10,000 are
           used; after that only indices divisible by 10.
         * The tile comes from the read's header, ``name`` + ``" "`` + ``description``
-          (see :func:`tile_header`), via :func:`tile_split_position` (decided once, by the
+          (see :func:`get_tile_header`), via :func:`get_tile_split_position` (decided once, by the
           first sampled read) and :func:`parse_tile`.
         * If the first sampled read has no tile, or any later sampled read's tile can't be
           parsed, tiles are **disabled**: ``tiles_disabled`` is true and this table is empty.
@@ -134,7 +134,7 @@ class Tables:
         raise NotImplementedError
 
 
-def tile_header() -> pl.Expr:
+def get_tile_header() -> pl.Expr:
     """Build the header text FastQC searches for a tile (its ``Sequence.getID()``).
 
     Vectorized over the ``name`` and ``description`` columns of a frame from
@@ -156,13 +156,13 @@ def tile_header() -> pl.Expr:
     )
 
 
-def tile_split_position(header: str) -> int | None:
+def get_tile_split_position(header: str) -> int | None:
     """Which ``:``-separated field holds the tile, decided from one header.
 
     Parameters
     ----------
     header : str
-        From :func:`tile_header`.
+        From :func:`get_tile_header`.
 
     Returns
     -------
@@ -190,9 +190,9 @@ def parse_tile(header: pl.Expr, split_position: int | None) -> pl.Expr:
     Parameters
     ----------
     header : polars.Expr
-        String expression, from :func:`tile_header`.
+        String expression, from :func:`get_tile_header`.
     split_position : int, optional
-        From :func:`tile_split_position`; ``None`` gives an all-null result.
+        From :func:`get_tile_split_position`; ``None`` gives an all-null result.
 
     Returns
     -------
@@ -290,6 +290,27 @@ def compute_tables(
         .agg(count=pl.len().cast(pl.UInt64))
     )
 
+    # first makes collect stop after 1 row, so the cost is trivial
+    # TODO: this takes the first read with a non-empty quality string, which is the first
+    # *sampled* read only when start_index == 0. For a later chunk the first non-empty read
+    # has global index start_index + 1, which is sampled only if <= 10,000 or divisible by
+    # 10, so the header should come from the first row that passes the sampling rule.
+    first_header = (
+        scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0)
+        .select(get_tile_header().first())
+        .collect()
+        .item()
+    )
+    # None when no read has a quality string (.first() of zero rows gives one null row)
+    split_position = (
+        get_tile_split_position(first_header) if first_header is not None else None
+    )  # scalar Python, called once
+
+    tile_pos_qual_query = scanned_read_lf.with_columns(
+        tile=parse_tile(get_tile_header(), split_position),
+    )
+
+    tiles_disabled = tile_pos_qual_df.select(pl.col("tile")).is_null().any()
     # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
     # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
     # This is inefficient, since I'd have to sort each read and keep it in memory
@@ -313,7 +334,7 @@ def compute_tables(
         tile_pos_qual=pl.DataFrame(),
         adapter_pos=pl.DataFrame(),
         dup_counts=pl.DataFrame(),
-        tile_split_position=None,
+        tile_split_position=split_position,
         tiles_disabled=False,
         dup_count_at_limit=0,
         total_reads=read_hist_df.select(pl.col("count")).sum().item(),

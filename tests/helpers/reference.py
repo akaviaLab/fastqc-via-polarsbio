@@ -82,12 +82,12 @@ def default_limits() -> Limits:
 
 
 def tile_header_ref(r: Read) -> str:
-    """Reference ``aggregate.tile_header``: name, plus " " + description if any."""
+    """Reference ``aggregate.get_tile_header``: name, plus " " + description if any."""
     return f"{r.name} {r.desc}" if r.desc else r.name
 
 
 def tile_split_position_ref(header: str) -> int | None:
-    """Reference ``aggregate.tile_split_position``."""
+    """Reference ``aggregate.get_tile_split_position``."""
     n = len(header.split(":"))
     return 4 if n >= 7 else 2 if n >= 5 else None
 

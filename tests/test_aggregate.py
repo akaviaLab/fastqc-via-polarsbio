@@ -17,10 +17,10 @@ from fastqc_pb.aggregate import (
     TILE_POS_QUAL_SCHEMA,
     Tables,
     compute_tables,
+    get_tile_header,
+    get_tile_split_position,
     merge_tables,
     parse_tile,
-    tile_header,
-    tile_split_position,
 )
 from fastqc_pb.config import Config
 from fastqc_pb.reader import Encoding, scan_reads
@@ -131,12 +131,12 @@ def test_scalars(write_reads) -> None:
         ("ERR1.5", "NS5:121:HK3:2:21208:10793:15304/1", "ERR1.5 NS5:121:HK3:2:21208:10793:15304/1"),
     ],
 )
-def test_tile_header(name, desc, header) -> None:
+def test_get_tile_header(name, desc, header) -> None:
     lf = pl.LazyFrame(
         {"name": [name], "description": [desc]},
         schema={"name": pl.String, "description": pl.String},
     )
-    assert lf.select(tile_header()).collect().item() == header
+    assert lf.select(get_tile_header()).collect().item() == header
 
 
 @pytest.mark.parametrize(
@@ -152,8 +152,8 @@ def test_tile_header(name, desc, header) -> None:
         ("", None),
     ],
 )
-def test_tile_split_position(header, split) -> None:
-    assert tile_split_position(header) == split
+def test_get_tile_split_position(header, split) -> None:
+    assert get_tile_split_position(header) == split
 
 
 @pytest.mark.parametrize(
