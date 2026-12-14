@@ -168,7 +168,7 @@ def detect_encoding(min_char: int) -> Encoding:
         msg = f"No known encoding for min_char < 33: {min_char}"
         raise ValueError(msg)
     if min_char > 126:
-        msg = f"No known encoding for min_char < 126: {min_char}"
+        msg = f"No known encoding for min_char > 126: {min_char}"
         raise ValueError(msg)
     if min_char < 64:
         return Encoding("Sanger / Illumina 1.9", 33)
