@@ -224,6 +224,51 @@ def compute_tables(
     tables : Tables
         The aggregates for these reads.
     """
+    # Defining some operations I'll have to do in each table
+    seq = pl.col("sequence").str.to_uppercase()
+    codes = (
+        pl.col("quality_scores")
+        .str.split("")
+        # Polars doesn't have ord, which is why we're casting to binary and back to int
+        .list.eval(pl.element().cast(pl.Binary).bin.reinterpret(dtype=pl.UInt8).cast(pl.UInt32))
+    )
+
+    def positions(col: str) -> pl.Expr:
+        """1-based position list per read, one entry per byte of ``col``."""
+        return pl.int_ranges(1, pl.col(col).str.len_bytes() + 1, dtype=pl.UInt32)
+
+    read_hist_query = (  # noqa: F841
+        lf.select(
+            pl.col("sequence").str.len_chars().alias("length"),
+            seq.str.count_matches("[GC]").alias("gc_count"),
+            seq.str.count_matches("[N]").alias("n_count"),
+            # clip - any zero becomes 1, so there is no divide by 0
+            # fill_null - replace nulls with 0
+            mean_qchar=(codes.list.sum() // codes.list.len().clip(1)).fill_null(0).cast(pl.UInt32),
+        )
+        .group_by("length", "gc_count", "n_count", "mean_qchar")
+        .agg(count=pl.len().cast(pl.UInt64))
+    )
+
+    pos_qual_query = (  # noqa: F841
+        lf.select(codes.alias("qchar"), position=positions("quality_scores"))
+        .explode("qchar", "position")
+        .drop_nulls("qchar")
+        .group_by("position", "qchar")
+        .agg(count=pl.len().cast(pl.UInt64))
+    )
+
+    pos_base_query = (  # noqa: F841
+        lf.select(
+            seq.str.split("").alias("base"),
+            position=positions("sequence"),
+        )
+        .explode("base", "position")
+        .filter(pl.col("base").is_in(["ACGTN"]))
+        .group_by("position", "base")
+        .agg(count=pl.len().cast(pl.UInt64))
+    )
+
     # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
     # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
     # This is inefficient, since I'd have to sort each read and keep it in memory
@@ -237,6 +282,7 @@ def compute_tables(
     # functions
     # pos_qual, pos_base = pl.collect_all([pos_qual_query(lf),
     # pos_base_query(lf)])
+
     raise NotImplementedError
 
 
