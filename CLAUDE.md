@@ -3,18 +3,21 @@
 ## Project basics
 
 - Package `fastqc_pb` (src layout); plan and status in `PLAN.md`.
-- Conda env `fastqc-pb` (`~/miniforge3/envs/fastqc-pb`); run tools as
-  `~/miniforge3/envs/fastqc-pb/bin/{python,pytest,ruff}`.
+- Virtualenv `.venv` in the repo root (the conda env `fastqc-pb` is gone); run tools as
+  `.venv/bin/{python,pytest,ruff}`.
 - Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
 - Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off).
+  Not installed at the moment (needs `node`).
 - Pre-commit hook `.githooks/pre-commit` runs `ruff check --fix`, `ruff format` and
-  `markdownlint-cli2 --fix` on staged files and re-stages them. Enable per clone with
-  `git config core.hooksPath .githooks`.
+  `markdownlint-cli2 --fix` on staged files and re-stages them. It takes tools from
+  `$FASTQC_PB_BIN`, else `.venv/bin`, and skips Markdown lint when `markdownlint-cli2` is
+  missing. Enable per clone with `git config core.hooksPath .githooks`.
 - Division of work: Claude writes tests and skeletons (signatures plus docstrings,
   bodies `raise NotImplementedError`); the user writes the implementations. Don't fill in
   `NotImplementedError` bodies unless asked.
-- FastQC 0.12.1 is the reference. Verify behaviour against the real `fastqc` in the env
-  (toy inputs, or `javap -c` on its classes) rather than from memory.
+- FastQC 0.12.1 is the reference. Verify behaviour against the real `fastqc` (toy inputs,
+  or `javap -c` on its classes) rather than from memory. The venv has no FastQC or Java;
+  when they are unavailable, say so rather than relying on memory alone.
 
 ## Docstring style: numpy
 

@@ -3,21 +3,32 @@
 # Enable once per clone with: git config core.hooksPath .githooks
 set -euo pipefail
 
-BIN="${FASTQC_PB_BIN:-$HOME/miniforge3/envs/fastqc-pb/bin}"
-# GUI git clients (e.g. VS Code) run hooks without the conda env active;
-# markdownlint-cli2 needs the env's `node` on PATH.
+# Tool location: $FASTQC_PB_BIN if set, else the repo's .venv, else the old conda env.
+ROOT="$(git rev-parse --show-toplevel)"
+if [[ -n "${FASTQC_PB_BIN:-}" ]]; then
+    BIN="$FASTQC_PB_BIN"
+elif [[ -x "$ROOT/.venv/bin/ruff" ]]; then
+    BIN="$ROOT/.venv/bin"
+else
+    BIN="$HOME/miniforge3/envs/fastqc-pb/bin"
+fi
+# GUI git clients (e.g. VS Code) run hooks without the env active.
 export PATH="$BIN:$PATH"
 
 mapfile -d '' py < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.py')
 mapfile -d '' md < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.md')
 
 if ((${#py[@]})); then
-    "$BIN/ruff" check --fix --quiet -- "${py[@]}"
-    "$BIN/ruff" format --quiet -- "${py[@]}"
+    ruff check --fix --quiet -- "${py[@]}"
+    ruff format --quiet -- "${py[@]}"
     git add -- "${py[@]}"
 fi
 
 if ((${#md[@]})); then
-    "$BIN/markdownlint-cli2" --fix "${md[@]}"
-    git add -- "${md[@]}"
+    if command -v markdownlint-cli2 >/dev/null; then
+        markdownlint-cli2 --fix "${md[@]}"
+        git add -- "${md[@]}"
+    else
+        echo "pre-commit: markdownlint-cli2 not found; skipping Markdown lint" >&2
+    fi
 fi
