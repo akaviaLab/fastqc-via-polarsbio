@@ -132,7 +132,11 @@ def test_scalars(write_reads) -> None:
     ],
 )
 def test_tile_header(name, desc, header) -> None:
-    assert tile_header(name, desc) == header
+    lf = pl.LazyFrame(
+        {"name": [name], "description": [desc]},
+        schema={"name": pl.String, "description": pl.String},
+    )
+    assert lf.select(tile_header()).collect().item() == header
 
 
 @pytest.mark.parametrize(
@@ -164,10 +168,25 @@ def test_tile_split_position(header, split) -> None:
         ("X:1:F:1: 11:1:1", 4, None),  # Java parseInt rejects spaces
         ("HWI:1:2101:100:200", 4, 200),
         ("HWI:1:2101:100", 4, None),  # too few fields
+        ("X:1:F:1:+11:1:1", 4, 11),  # Java parseInt accepts a leading +
+        ("X:1:F:1:11 :1:1", 4, None),  # trailing space
+        ("X:1:F:1:2147483647:1:1", 4, 2147483647),  # Java int max
+        ("X:1:F:1:2147483648:1:1", 4, None),  # overflows a Java int
+        ("X:1:F:1:1_1:1:1", 4, None),  # Python int() would accept this
+        ("X:1:F:1:11:1:1", None, None),  # no split position
     ],
 )
 def test_parse_tile(header, split, tile) -> None:
-    assert parse_tile(header, split) == tile
+    lf = pl.LazyFrame({"header": [header]})
+    got = lf.select(parse_tile(pl.col("header"), split)).collect()
+    assert got.dtypes == [pl.Int32]
+    assert got.item() == tile
+
+
+def test_parse_tile_vectorized() -> None:
+    headers = ["I:1:F:1:11:1:1", "I:1:F:1:x:1:1", "short", "I:1:F:1:12:1:1"]
+    got = pl.LazyFrame({"header": headers}).select(parse_tile(pl.col("header"), 4)).collect()
+    assert got.to_series().to_list() == [11, None, None, 12]
 
 
 def test_tile_table_values(write_reads) -> None:

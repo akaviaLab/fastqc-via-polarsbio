@@ -98,7 +98,10 @@ def parse_tile_ref(header: str, split_position: int) -> int | None:
     if len(fields) <= split_position:
         return None
     f = fields[split_position]
-    return int(f) if re.fullmatch(r"[+-]?[0-9]+", f) else None
+    if not re.fullmatch(r"[+-]?[0-9]+", f):
+        return None
+    tile = int(f)
+    return tile if -(2**31) <= tile < 2**31 else None
 
 
 def dup_key(seq: str) -> str:

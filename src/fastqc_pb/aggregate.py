@@ -134,26 +134,26 @@ class Tables:
         raise NotImplementedError
 
 
-def tile_header(name: str, description: str | None) -> str:
+def tile_header() -> pl.Expr:
     """Build the header text FastQC searches for a tile (its ``Sequence.getID()``).
 
-    Parameters
-    ----------
-    name : str
-        The ``name`` column.
-    description : str or None
-        The ``description`` column.
+    Vectorized over the ``name`` and ``description`` columns of a frame from
+    ``reader.scan_reads``.
 
     Returns
     -------
-    header : str
-        ``name`` when ``description`` is ``None`` or empty, else ``f"{name} {description}"``.
-        E.g. SRA-style ``ERR5069949.2151832`` + ``NS500628:121:HK3MMAFX2:2:21208:10793:15304/1``.
+    header : polars.Expr
+        String expression: ``name`` when ``description`` is null or empty, else
+        ``name + " " + description``. E.g. SRA-style ``ERR5069949.2151832`` +
+        ``NS500628:121:HK3MMAFX2:2:21208:10793:15304/1``.
     """
-    header = f"{name} {description}"
-    if not description:
-        header = name
-    return header
+    name = pl.col("name")
+    description = pl.col("description")
+    return (
+        pl.when(description.is_null() | (description == ""))
+        .then(name)
+        .otherwise(pl.concat_str(name, pl.lit(" "), description))
+    )
 
 
 def tile_split_position(header: str) -> int | None:
@@ -184,36 +184,32 @@ def tile_split_position(header: str) -> int | None:
     return None
 
 
-def parse_tile(header: str, split_position: int) -> int | None:
-    """Parse the tile number from one header, like FastQC's ``Integer.parseInt``.
+def parse_tile(header: pl.Expr, split_position: int | None) -> pl.Expr:
+    """Parse the tile number from each header, like FastQC's ``Integer.parseInt``.
 
     Parameters
     ----------
-    header : str
-        From :func:`tile_header`.
-    split_position : int
-        From :func:`tile_split_position`.
+    header : polars.Expr
+        String expression, from :func:`tile_header`.
+    split_position : int, optional
+        From :func:`tile_split_position`; ``None`` gives an all-null result.
 
     Returns
     -------
-    tile : int or None
-        ``int(header.split(":")[split_position])``, or ``None`` when there are not more
-        than ``split_position`` fields or the field is not an integer (optional sign,
-        digits only; ``"011"`` -> 11, ``" 11"`` -> None).
+    tile : polars.Expr
+        ``Int32`` expression: field ``split_position`` of ``header.split(":")`` as an integer,
+        or null when there are not more than ``split_position`` fields or the field is not a
+        Java ``int`` (optional sign, ASCII digits only, within the 32-bit range;
+        ``"011"`` -> 11, ``"+11"`` -> 11, ``" 11"`` -> null, ``"2147483648"`` -> null).
+        Using ``Int32`` so it will overflow when FASTQC would.
     """
     if split_position is None:
-        return None
-    header_fields = header.split(":")
-    print(header_fields, split_position)
-    if len(header_fields) < split_position + 1:
-        return None
-    tile_str = header_fields[split_position]
-    if " " in tile_str:
-        return None
-    try:
-        return int(tile_str)
-    except ValueError:
-        return None
+        return pl.lit(None, dtype=pl.Int32)
+    return (
+        header.str.split(":")
+        .list.get(split_position, null_on_oob=True)
+        .cast(pl.Int32, strict=False)
+    )
 
 
 def compute_tables(
