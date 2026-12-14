@@ -57,7 +57,10 @@ def assert_tables_equal(got: Tables, want: Tables) -> None:
     for t in TABLES:
         g, w = getattr(got, t), getattr(want, t)
         assert dict(g.schema) == SCHEMAS[t], f"{t} schema"
-        assert_frame_equal(canonical(g, t), canonical(w, t), check_row_order=True), t
+        try:
+            assert_frame_equal(canonical(g, t), canonical(w, t), check_row_order=True)
+        except AssertionError as e:
+            raise AssertionError(f"{t}: {e}") from e
     assert got.tile_split_position == want.tile_split_position
     assert got.tiles_disabled == want.tiles_disabled
     assert got.dup_count_at_limit == want.dup_count_at_limit

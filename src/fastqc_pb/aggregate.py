@@ -164,9 +164,14 @@ def tile_split_position(header: str) -> int | None:
     Returns
     -------
     split_position : int or None
-        ``header.split(":")`` has >= 7 fields (Casava 1.8+, e.g.
-        ``inst:run:flowcell:lane:tile:x:y``) -> 4; 5 or 6 fields (older
-        ``inst:lane:tile:x:y``) -> 2; fewer -> ``None`` (no tiles).
+        Index into ``header.split(":")`` of the tile field, chosen by how many
+        fields the split gives:
+
+        * 7 or more fields (Casava 1.8+, e.g. ``inst:run:flowcell:lane:tile:x:y``):
+          returns ``4``.
+        * 5 or 6 fields (older, e.g. ``inst:lane:tile:x:y``): returns ``2``.
+        * Fewer than 5 fields (e.g. ``"a:b:c:d"``, ``"read1"``): returns ``None``
+          (no tiles).
     """
     raise NotImplementedError
 
