@@ -59,8 +59,11 @@ class Tables:
         lowercase input is uppercased; other characters are not counted).
         Feeds Per base sequence content, Per base N content and %GC.
     tile_pos_qual : polars.DataFrame
-        ``(tile, position) -> sum_qchar, n``, following FastQC 0.12.1's
-        ``PerTileQualityScores.processSequence`` (checked with ``javap``):
+        ``(tile, position) -> sum_qchar, n``: for each tile and 1-based base position within
+        the read (as in ``pos_qual``), the sum of quality codes and how many there were.
+        ``position`` is **not** ``tile_split_position`` (the header field that holds the
+        tile). Follows FastQC 0.12.1's ``PerTileQualityScores.processSequence`` (checked
+        with ``javap``):
 
         * Reads with an empty quality string are skipped entirely (not even counted).
         * Sampling: each remaining read gets a **global** 1-based index (``start_index`` +
@@ -73,7 +76,9 @@ class Tables:
           parsed, tiles are **disabled**: ``tiles_disabled`` is true and this table is empty.
     tile_split_position : int or None
         The ``:``-field index the tiles come from (4 or 2), fixed by the first sampled read;
-        ``None`` while no read has been sampled (or when tiles are disabled by it).
+        ``None`` while no read has been sampled (or when tiles are disabled by it). Only
+        used to parse tiles from headers; unrelated to the ``position`` column of
+        ``tile_pos_qual``.
     tiles_disabled : bool
         True when FastQC would drop Per tile sequence quality (see ``tile_pos_qual``).
     adapter_pos : polars.DataFrame
@@ -167,8 +172,8 @@ def get_tile_split_position(header: str) -> int | None:
     Returns
     -------
     split_position : int or None
-        Index into ``header.split(":")`` of the tile field, chosen by how many
-        fields the split gives:
+        Index into ``header.split(":")`` of the tile field (FastQC's ``splitPosition``; not
+        a base position in the read), chosen by how many fields the split gives:
 
         * 7 or more fields (Casava 1.8+, e.g. ``inst:run:flowcell:lane:tile:x:y``):
           returns ``4``.
