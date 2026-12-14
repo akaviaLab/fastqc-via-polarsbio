@@ -6,8 +6,8 @@
 - Virtualenv `.venv` in the repo root (the conda env `fastqc-pb` is gone); run tools as
   `.venv/bin/{python,pytest,ruff}`.
 - Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
-- Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off).
-  Not installed at the moment (needs `node`).
+- Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off;
+  ignores `tests/data` and `.venv`). Installed globally with npm (`/usr/local/bin`).
 - Pre-commit hook `.githooks/pre-commit` runs `ruff check --fix`, `ruff format` and
   `markdownlint-cli2 --fix` on staged files and re-stages them. It takes tools from
   `$FASTQC_PB_BIN`, else `.venv/bin`, and skips Markdown lint when `markdownlint-cli2` is
