@@ -150,7 +150,10 @@ def tile_header(name: str, description: str | None) -> str:
         ``name`` when ``description`` is ``None`` or empty, else ``f"{name} {description}"``.
         E.g. SRA-style ``ERR5069949.2151832`` + ``NS500628:121:HK3MMAFX2:2:21208:10793:15304/1``.
     """
-    raise NotImplementedError
+    header = f"{name} {description}"
+    if not description:
+        header = name
+    return header
 
 
 def tile_split_position(header: str) -> int | None:
@@ -173,7 +176,12 @@ def tile_split_position(header: str) -> int | None:
         * Fewer than 5 fields (e.g. ``"a:b:c:d"``, ``"read1"``): returns ``None``
           (no tiles).
     """
-    raise NotImplementedError
+    tile_fields = header.split(":")
+    if len(tile_fields) >= 7:
+        return 4
+    if len(tile_fields) >= 5:
+        return 2
+    return None
 
 
 def parse_tile(header: str, split_position: int) -> int | None:
@@ -193,11 +201,23 @@ def parse_tile(header: str, split_position: int) -> int | None:
         than ``split_position`` fields or the field is not an integer (optional sign,
         digits only; ``"011"`` -> 11, ``" 11"`` -> None).
     """
-    raise NotImplementedError
+    if split_position is None:
+        return None
+    header_fields = header.split(":")
+    print(header_fields, split_position)
+    if len(header_fields) < split_position + 1:
+        return None
+    tile_str = header_fields[split_position]
+    if " " in tile_str:
+        return None
+    try:
+        return int(tile_str)
+    except ValueError:
+        return None
 
 
 def compute_tables(
-    lf: pl.LazyFrame,
+    scanned_read_lf: pl.LazyFrame,
     cfg: Config,
     adapters: list[Adapter],
     filename: str,
@@ -211,7 +231,7 @@ def compute_tables(
 
     Parameters
     ----------
-    lf : polars.LazyFrame
+    scanned_read_lf : polars.LazyFrame
         Reads from ``reader.scan_reads``.
     cfg : Config
         Run options; ``cfg.dup_unique_limit`` caps ``dup_counts``.
@@ -242,9 +262,9 @@ def compute_tables(
         """1-based position list per read, one entry per byte of ``col``."""
         return pl.int_ranges(1, pl.col(col).str.len_bytes() + 1, dtype=pl.UInt32)
 
-    read_hist_query = (  # noqa: F841
-        lf.select(
-            pl.col("sequence").str.len_chars().alias("length"),
+    read_hist_query = (
+        scanned_read_lf.select(
+            seq.str.len_chars().alias("length"),
             seq.str.count_matches("[GC]").alias("gc_count"),
             seq.str.count_matches("[N]").alias("n_count"),
             # clip - any zero becomes 1, so there is no divide by 0
@@ -255,21 +275,21 @@ def compute_tables(
         .agg(count=pl.len().cast(pl.UInt64))
     )
 
-    pos_qual_query = (  # noqa: F841
-        lf.select(codes.alias("qchar"), position=positions("quality_scores"))
+    pos_qual_query = (
+        scanned_read_lf.select(codes.alias("qchar"), position=positions("quality_scores"))
         .explode("qchar", "position")
         .drop_nulls("qchar")
         .group_by("position", "qchar")
         .agg(count=pl.len().cast(pl.UInt64))
     )
 
-    pos_base_query = (  # noqa: F841
-        lf.select(
+    pos_base_query = (
+        scanned_read_lf.select(
             seq.str.split("").alias("base"),
             position=positions("sequence"),
         )
         .explode("base", "position")
-        .filter(pl.col("base").is_in(["ACGTN"]))
+        .filter(pl.col("base").is_in(list("ACGTN")))
         .group_by("position", "base")
         .agg(count=pl.len().cast(pl.UInt64))
     )
@@ -287,8 +307,23 @@ def compute_tables(
     # functions
     # pos_qual, pos_base = pl.collect_all([pos_qual_query(lf),
     # pos_base_query(lf)])
-
-    raise NotImplementedError
+    read_hist_df, pos_qual_df, pos_base_df = pl.collect_all(
+        [read_hist_query, pos_qual_query, pos_base_query]
+    )
+    return Tables(
+        read_hist=read_hist_df,
+        pos_qual=pos_qual_df,
+        pos_base=pos_base_df,
+        tile_pos_qual=pl.DataFrame(),
+        adapter_pos=pl.DataFrame(),
+        dup_counts=pl.DataFrame(),
+        tile_split_position=None,
+        tiles_disabled=False,
+        dup_count_at_limit=0,
+        total_reads=read_hist_df.select(pl.col("count")).sum().item(),
+        min_qchar=pos_qual_df.select(pl.col("qchar")).min().item(),
+        filename=filename,
+    )
 
 
 def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Tables:
