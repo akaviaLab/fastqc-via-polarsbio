@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import polars as pl
 
 from fastqc_pb.config import Config
-from fastqc_pb.reader import Encoding
+from fastqc_pb.reader import Encoding, detect_encoding
 
 NUM_TILES_TO_READ_BEFORE_SAMPLING = 10000
 # Schemas of the tables (names -> dtypes). Tests check these exactly.
@@ -150,7 +150,10 @@ class Tables:
             ``detect_encoding(min_qchar)``, or Sanger (offset 33) when ``min_qchar``
             is ``None`` (no qualities).
         """
-        raise NotImplementedError
+        if self.min_qchar is not None:
+            return detect_encoding(self.min_qchar)
+        else:
+            return Encoding("Sanger / Illumina 1.9", 33)
 
     @property
     def max_length(self) -> int:
