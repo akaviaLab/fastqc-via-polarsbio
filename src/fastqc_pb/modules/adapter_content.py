@@ -16,6 +16,9 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Cumulative % of reads containing each adapter at or before each position.
 
     Per position ``p`` and adapter: ``(reads with first_pos <= p) / total_reads * 100``.
+    Adapters are counted independently (a read with two adapters adds to both columns), and
+    a read counts at every ``p >= first_pos``, even past its own end (see
+    :attr:`~fastqc_pb.aggregate.Tables.adapter_pos`).
     Positions run from ``1`` to ``max_length - longest_adapter_len + 1`` and are binned
     with ``base_groups`` of that span. A bin's value is the mean of its positions.
 

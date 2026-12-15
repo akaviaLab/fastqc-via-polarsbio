@@ -84,3 +84,45 @@ def test_custom_adapters(tmp_path) -> None:
     got = get_rows(res)
     assert len(got) == 12 - 8 + 1
     assert got[2] == ("3", pytest.approx(10.0))
+
+
+# Toy adapters where C overlaps the end of A. Expected values below are FastQC 0.12.1's
+# output (``fastqc --nogroup -a``) on the same reads.
+TOY_ADAPTERS = "A\tAAAACCCC\nB\tGGGGTTTT\nC\tCCCCGGGG\n"
+
+
+def run_toy(tmp_path, reads: list[Read]) -> list[tuple]:
+    p = tmp_path / "toy_adapters.txt"
+    p.write_text(TOY_ADAPTERS)
+    res = run_module(adapter_content, reads, cfg=Config(adapters_path=p, nogroup=True))
+    assert res.columns == ["Position", "A", "B", "C"]
+    return get_rows(res)
+
+
+def test_each_adapter_counted_independently(tmp_path) -> None:
+    """Read 1 has A at 1 and B at 13; read 2 has A at 1, C at 5 (overlapping A) and B at 9."""
+    reads = [
+        Read("r1", "AAAACCCC" + "TTTT" + "GGGGTTTT" + "TTTT", phred(30, 24)),
+        Read("r2", "AAAACCCCGGGGTTTT" + "T" * 8, phred(30, 24)),
+        Read("r3", "T" * 24, phred(30, 24)),
+        Read("r4", "T" * 24, phred(30, 24)),
+    ]
+    got = run_toy(tmp_path, reads)
+    b = [0.0] * 8 + [25.0] * 4 + [50.0] * 5
+    c = [0.0] * 4 + [25.0] * 13
+    assert got == [(str(p), 50.0, b[p - 1], c[p - 1]) for p in range(1, 18)]
+
+
+@pytest.mark.parametrize("short_first", [True, False])
+def test_read_order_does_not_matter(tmp_path, short_first) -> None:
+    """A 10bp read with A at 1 counts at all 13 positions, even past its own end."""
+    short = [Read("s", "AAAACCCCTT", phred(30, 10))]
+    long = [Read(f"l{i}", "T" * 20, phred(30, 20)) for i in range(3)]
+    got = run_toy(tmp_path, short + long if short_first else long + short)
+    assert got == [(str(p), 25.0, 0.0, 0.0) for p in range(1, 14)]
+
+
+def test_lowercase_reads_match(tmp_path) -> None:
+    reads = [Read("lo", "aaaacccc" + "T" * 12, phred(30, 20)), Read("t", "T" * 20, phred(30, 20))]
+    got = run_toy(tmp_path, reads)
+    assert got == [(str(p), 50.0, 0.0, 0.0) for p in range(1, 14)]

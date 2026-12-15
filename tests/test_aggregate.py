@@ -397,6 +397,52 @@ def test_adapter_names_follow_list(write_reads) -> None:
     assert set(t.adapter_pos.iter_rows()) == {("PolyA", 1, 1), ("PolyG", 3, 1)}
 
 
+# Toy adapters where C overlaps the end of A; checked against FastQC 0.12.1
+# (see tests/modules/test_adapter_content.py for its output on these reads).
+TOY_ADAPTERS = named_sequences(("A", "AAAACCCC"), ("B", "GGGGTTTT"), ("C", "CCCCGGGG"))
+
+
+def test_adapter_each_counted_independently(write_reads) -> None:
+    """A read with several adapters counts once for each, even when they overlap."""
+    reads = [
+        Read("a_b", "AAAACCCC" + "TTTT" + "GGGGTTTT" + "TTTT", phred(30, 24)),
+        Read("a_c_b", "AAAACCCCGGGGTTTT" + "T" * 8, phred(30, 24)),  # C inside A..B
+        Read("none", "T" * 24, phred(30, 24)),
+    ]
+    t = tables_from_reads(write_reads, reads, adapters=TOY_ADAPTERS)
+    assert sorted(t.adapter_pos.iter_rows()) == [
+        ("A", 1, 2),
+        ("B", 9, 1),
+        ("B", 13, 1),
+        ("C", 5, 1),
+    ]
+
+
+def test_adapter_matches_lowercase(write_reads) -> None:
+    reads = [Read("lower", "aaaacccc" + "T" * 12, phred(30, 20))]
+    t = tables_from_reads(write_reads, reads, adapters=TOY_ADAPTERS)
+    assert t.adapter_pos.rows() == [("A", 1, 1)]
+
+
+def test_adapter_no_mismatches_or_wildcards(write_reads) -> None:
+    reads = [
+        Read("n", "AAAANCCC" + "T" * 12, phred(30, 20)),
+        Read("mismatch", "AAAAGCCC" + "T" * 12, phred(30, 20)),
+        Read("short", "AAAACCC", phred(30, 7)),  # shorter than the adapter
+    ]
+    t = tables_from_reads(write_reads, reads, adapters=TOY_ADAPTERS)
+    assert t.adapter_pos.height == 0
+
+
+def test_adapter_read_order_does_not_matter(write_reads) -> None:
+    reads = [Read("short", "AAAACCCCTT", phred(30, 10))] + [
+        Read(f"t{i}", "T" * 20, phred(30, 20)) for i in range(3)
+    ]
+    fwd = tables_from_reads(write_reads, reads, adapters=TOY_ADAPTERS, name="f.fastq")
+    rev = tables_from_reads(write_reads, reads[::-1], adapters=TOY_ADAPTERS, name="r.fastq")
+    assert fwd.adapter_pos.rows() == rev.adapter_pos.rows() == [("A", 1, 1)]
+
+
 def test_dup_key_truncation(write_reads) -> None:
     s50, s51 = "A" * 25 + "C" * 25, "G" * 50 + "T"
     reads = [

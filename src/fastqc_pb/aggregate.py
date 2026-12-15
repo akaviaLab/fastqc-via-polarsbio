@@ -36,7 +36,8 @@ TILE_POS_QUAL_SCHEMA = {
 }
 ADAPTER_POS_SCHEMA = {
     "adapter": pl.String,  # the adapter's ``name``
-    "first_pos": pl.UInt32,  # 1-based position of the adapter's FIRST occurrence in the read
+    "first_pos": pl.UInt32,  # 1-based start of this adapter's FIRST occurrence in the read
+    # (each adapter is searched for independently; see Tables.adapter_pos)
     "count": pl.UInt64,
 }
 DUP_COUNTS_SCHEMA = {"seq": pl.String, "count": pl.UInt64}
@@ -82,8 +83,32 @@ class Tables:
     tiles_disabled : bool
         True when FastQC would drop Per tile sequence quality (see ``tile_pos_qual``).
     adapter_pos : polars.DataFrame
-        ``(adapter, first_pos) -> count``. A read is counted once per adapter,
-        at the first (leftmost) exact occurrence. Modules turn this into cumulative %.
+        ``(adapter, first_pos) -> count``: how many reads have their first occurrence of
+        ``adapter`` (its ``name``) starting at 1-based position ``first_pos``. Reads without
+        any adapter add no rows. Adapter Content turns this into cumulative %. Follows FastQC
+        0.12.1's ``AdapterContent`` (checked by running ``fastqc`` on toy reads):
+
+        * Each adapter is searched for **independently**, like Java's
+          ``read.indexOf(adapter)``. A read that contains several adapters counts once
+          for **each** of them, even when they overlap: with adapters
+          ``A = AAAACCCC`` and ``C = CCCCGGGG``, the read ``AAAACCCCGGGG...`` adds
+          ``(A, 1)`` and ``(C, 5)``. A combined search such as ``str.find_many``, which
+          returns non-overlapping matches, gets this wrong.
+        * Only the **first** (leftmost) occurrence of an adapter in a read counts; later
+          repeats of the same adapter in that read are ignored.
+        * Matching is exact (no mismatches; ``N`` is not a wildcard) on the **uppercased**
+          read, so lowercase bases match. Adapter sequences are already uppercase.
+        * **Read order doesn't matter**: each read's contribution depends only on that read,
+          so splitting the file into chunks and summing their counts gives exactly the same
+          table. A read shorter than an adapter simply cannot contain it.
+        * The read's length is not stored, and Adapter Content doesn't need it: a read
+          with ``first_pos = p`` counts at every position from ``p`` to the end of the
+          plot, even if the read is shorter than the plot. For example, a 10 bp read with
+          ``A`` at 1 in a file of 20 bp reads still counts for ``A`` at positions 11-13.
+          This is because the plot shows, at each position, the % of **all** reads with the
+          adapter starting **at or before** that position. A short read meets that condition
+          at positions it never reaches, and every read (with or without an adapter) stays
+          in the denominator at every position.
     dup_counts : polars.DataFrame
         ``seq -> count`` for duplication/overrepresented. ``seq`` is the read
         truncated to its first 50bp if the read is longer than 50bp, else the whole read
@@ -329,6 +354,22 @@ def compute_tables(
             pl.col("qchar").cast(pl.UInt64).sum().alias("sum_qchar"), count=pl.len().cast(pl.UInt64)
         )
     )
+
+    # One column per adapter (named after it): the 1-based start of its first occurrence,
+    # null if absent. Each adapter is searched for independently, like FastQC's indexOf;
+    # str.find_many would miss overlapping adapters and give only one match per read.
+    adapter_pos_query = (
+        scanned_read_lf.select(
+            (seq.str.find(ad_seq, literal=True) + 1).cast(pl.UInt32).alias(name)
+            for name, ad_seq in adapters.select("name", "seq").iter_rows()
+        )
+        .unpivot(variable_name="adapter", value_name="first_pos")
+        .drop_nulls("first_pos")
+        .group_by("adapter", "first_pos")
+        .agg(count=pl.len())
+        # also fixes first_pos's Null dtype when there are no adapters
+        .cast(pl.Schema(ADAPTER_POS_SCHEMA))
+    )
     # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
     # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
     # This is inefficient, since I'd have to sort each read and keep it in memory
@@ -342,8 +383,8 @@ def compute_tables(
     # functions
     # pos_qual, pos_base = pl.collect_all([pos_qual_query(lf),
     # pos_base_query(lf)])
-    read_hist_df, pos_qual_df, pos_base_df, tile_pos_qual_df = pl.collect_all(
-        [read_hist_query, pos_qual_query, pos_base_query, tile_pos_qual_query]
+    read_hist_df, pos_qual_df, pos_base_df, tile_pos_qual_df, adapter_pos_df = pl.collect_all(
+        [read_hist_query, pos_qual_query, pos_base_query, tile_pos_qual_query, adapter_pos_query]
     )
     # This needs to run after the collection, so move it accordingly
     tiles_disabled = tile_pos_qual_df.select(pl.col("tile").is_null().any()).item()
@@ -355,7 +396,7 @@ def compute_tables(
         pos_qual=pos_qual_df,
         pos_base=pos_base_df,
         tile_pos_qual=tile_pos_qual_df,
-        adapter_pos=pl.DataFrame(),
+        adapter_pos=adapter_pos_df,
         dup_counts=pl.DataFrame(),
         tile_split_position=split_position,
         tiles_disabled=tiles_disabled,
