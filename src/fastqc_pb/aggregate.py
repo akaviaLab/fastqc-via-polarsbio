@@ -18,6 +18,7 @@ from fastqc_pb.adapters import Adapter
 from fastqc_pb.config import Config
 from fastqc_pb.reader import Encoding
 
+NUM_TILES_TO_READ_BEFORE_SAMPLING = 10000
 # Schemas of the tables (names -> dtypes). Tests check these exactly.
 READ_HIST_SCHEMA = {
     "length": pl.UInt32,  # read length
@@ -311,11 +312,29 @@ def compute_tables(
         get_tile_split_position(first_header) if first_header is not None else None
     )  # scalar Python, called once
 
-    tile_pos_qual_query = scanned_read_lf.with_columns(
-        tile=parse_tile(get_tile_header(), split_position),
+    #  Sampling the reads, because that's how tiles are specced
+    sampled_reads_lf = pl.concat(
+        [
+            scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0).head(
+                NUM_TILES_TO_READ_BEFORE_SAMPLING
+            ),
+            scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0).gather_every(
+                n=10, offset=NUM_TILES_TO_READ_BEFORE_SAMPLING - 1
+            ),
+        ]
     )
-
-    tiles_disabled = tile_pos_qual_df.select(pl.col("tile")).is_null().any()
+    tile_pos_qual_query = (
+        sampled_reads_lf.select(
+            parse_tile(get_tile_header(), split_position).alias("tile").cast(pl.Int64),
+            codes.alias("qchar"),
+            position=positions("quality_scores"),
+        )
+        .explode("qchar", "position")
+        .group_by("tile", "position")
+        .agg(
+            pl.col("qchar").cast(pl.UInt64).sum().alias("sum_qchar"), count=pl.len().cast(pl.UInt64)
+        )
+    )
     # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
     # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
     # This is inefficient, since I'd have to sort each read and keep it in memory
@@ -329,18 +348,23 @@ def compute_tables(
     # functions
     # pos_qual, pos_base = pl.collect_all([pos_qual_query(lf),
     # pos_base_query(lf)])
-    read_hist_df, pos_qual_df, pos_base_df = pl.collect_all(
-        [read_hist_query, pos_qual_query, pos_base_query]
+    read_hist_df, pos_qual_df, pos_base_df, tile_pos_qual_df = pl.collect_all(
+        [read_hist_query, pos_qual_query, pos_base_query, tile_pos_qual_query]
     )
+    # This needs to run after the collection, so move it accordingly
+    tiles_disabled = tile_pos_qual_df.select(pl.col("tile").is_null().any()).item()
+    if tiles_disabled:
+        tile_pos_qual_df = pl.DataFrame(schema=TILE_POS_QUAL_SCHEMA)
+
     return Tables(
         read_hist=read_hist_df,
         pos_qual=pos_qual_df,
         pos_base=pos_base_df,
-        tile_pos_qual=pl.DataFrame(),
+        tile_pos_qual=tile_pos_qual_df,
         adapter_pos=pl.DataFrame(),
         dup_counts=pl.DataFrame(),
         tile_split_position=split_position,
-        tiles_disabled=False,
+        tiles_disabled=tiles_disabled,
         dup_count_at_limit=0,
         total_reads=read_hist_df.select(pl.col("count")).sum().item(),
         min_qchar=pos_qual_df.select(pl.col("qchar")).min().item(),
