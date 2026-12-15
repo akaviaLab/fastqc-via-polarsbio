@@ -255,6 +255,126 @@ def test_tile_sampling_skips_empty_reads(write_reads) -> None:
     assert t.tile_pos_qual["count"].to_list() == [10_001]
 
 
+# Which reads FastQC samples, pinned down by a single "marker" read in its own tile (tile 2)
+# among tile-1 reads: the marker's tile appears iff that read is sampled. Checked against
+# FastQC 0.12.1 on the same toy files (count = 1-based index among non-empty reads):
+# sampled iff count <= 10000 or count % 10 == 0. Read counts alone can't catch an
+# off-by-one in the stride (rows 10001, 10011, ... give as many reads as 10009, 10019, ...).
+def _marker_reads(n: int, marker: int) -> list[Read]:
+    """``n`` tile-1 reads; the one at 1-based position ``marker`` is in tile 2."""
+    return [
+        Read(f"I:1:F:1:{2 if i == marker else 1}:{i}:0", "A", phred(30, 1)) for i in range(1, n + 1)
+    ]
+
+
+def _marker_sampled(t: Tables) -> bool:
+    return 2 in t.tile_pos_qual["tile"].to_list()
+
+
+@pytest.mark.parametrize(
+    ("marker", "sampled"),
+    [
+        (9_999, True),
+        (10_000, True),
+        (10_001, False),
+        (10_002, False),
+        (10_009, False),
+        (10_010, True),
+        (10_011, False),
+        (10_020, True),
+    ],
+)
+def test_tile_sampling_marker(write_reads, marker, sampled) -> None:
+    t = tables_from_reads(write_reads, _marker_reads(10_040, marker))
+    assert _marker_sampled(t) is sampled
+
+
+@pytest.mark.parametrize(
+    ("start_index", "marker", "sampled"),
+    [
+        # global count = start_index + marker
+        (5, 9_995, True),  # 10000
+        (5, 9_996, False),  # 10001
+        (5, 10_004, False),  # 10009
+        (5, 10_005, True),  # 10010
+        # chunk starting past 10000: shorter than the global index, so no out-of-bounds
+        (12_000, 9, False),  # 12009
+        (12_000, 10, True),  # 12010
+        (12_000, 11, False),  # 12011
+        (12_003, 7, True),  # 12010
+    ],
+)
+def test_tile_sampling_marker_with_start_index(write_reads, start_index, marker, sampled) -> None:
+    reads = _marker_reads(max(marker + 10, 30), marker)
+    t = tables_from_reads(write_reads, reads, start_index=start_index)
+    assert _marker_sampled(t) is sampled
+
+
+def test_tile_sampling_marker_after_empty_read(write_reads) -> None:
+    # FastQC 0.12.1: an empty read first does not shift the count, so read 10010 is sampled
+    reads = [Read("I:1:F:1:1:0:0", "", "")] + _marker_reads(10_040, 10_010)
+    t = tables_from_reads(write_reads, reads)
+    assert _marker_sampled(t)
+
+
+# Which headers FastQC 0.12.1 reads: only those of sampled (non-empty) reads. The split
+# position comes from the first sampled read, and unsampled or empty reads can neither
+# change it nor disable the module. Each case was checked against FastQC on the same reads.
+def _tile7_reads(n: int) -> list[Read]:
+    return [Read(f"I:1:F:1:7:{i}:0", "A", phred(30, 1)) for i in range(1, n + 1)]
+
+
+@pytest.mark.parametrize("name", ["H:1:31:5:6", "plain"])
+def test_tile_split_ignores_empty_first_read(write_reads, name) -> None:
+    # an empty first read with a 5-field (split 2) or tile-less name is skipped
+    t = tables_from_reads(write_reads, [Read(name, "", "")] + _tile7_reads(50))
+    assert t.tile_split_position == 4 and t.tiles_disabled is False
+    assert set(t.tile_pos_qual["tile"].to_list()) == {7}
+
+
+@pytest.mark.parametrize(
+    ("odd_at", "name", "disabled", "tiles"),
+    [
+        # read 10001 is not sampled: its header is never looked at
+        (10_001, "plain", False, {7}),
+        (10_001, "I:1:F:1:XX:1:1", False, {7}),
+        (10_001, "H:1:31:5:6", False, {7}),
+        # read 10010 is sampled: parsed with the first read's split (field 4)
+        (10_010, "plain", True, set()),
+        (10_010, "I:1:F:1:XX:1:1", True, set()),
+        (10_010, "H:1:31:5:6", False, {6, 7}),
+    ],
+)
+def test_tile_headers_of_unsampled_reads_ignored(
+    write_reads, odd_at, name, disabled, tiles
+) -> None:
+    reads = _tile7_reads(10_040)
+    reads[odd_at - 1] = Read(name, "A", phred(30, 1))
+    t = tables_from_reads(write_reads, reads)
+    assert t.tiles_disabled is disabled
+    assert set(t.tile_pos_qual["tile"].to_list()) == tiles
+
+
+@pytest.mark.parametrize(
+    ("start_index", "split", "tiles"),
+    [
+        # global count 1 is sampled: the 5-field first read decides (field 2 -> 31, then "F"
+        # of the 7-field names is not an int, so tiles are disabled)
+        (0, 2, None),
+        # global count 12001 is not sampled: the first sampled read is the 7-field one at 12010
+        (12_000, 4, {7}),
+    ],
+)
+def test_tile_split_from_first_sampled_read_in_chunk(
+    write_reads, start_index, split, tiles
+) -> None:
+    reads = [Read("H:1:31:5:6", "A", phred(30, 1))] + _tile7_reads(29)
+    t = tables_from_reads(write_reads, reads, start_index=start_index)
+    assert t.tile_split_position == split
+    assert t.tiles_disabled is (tiles is None)
+    assert set(t.tile_pos_qual["tile"].to_list()) == (tiles or set())
+
+
 def test_adapter_first_occurrence_only(write_reads) -> None:
     ad = "AGATCGGAAGAG"
     reads = [

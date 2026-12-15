@@ -296,33 +296,26 @@ def compute_tables(
         .agg(count=pl.len().cast(pl.UInt64))
     )
 
-    # first makes collect stop after 1 row, so the cost is trivial
-    # TODO: this takes the first read with a non-empty quality string, which is the first
-    # *sampled* read only when start_index == 0. For a later chunk the first non-empty read
-    # has global index start_index + 1, which is sampled only if <= 10,000 or divisible by
-    # 10, so the header should come from the first row that passes the sampling rule.
-    first_header = (
-        scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0)
-        .select(get_tile_header().first())
-        .collect()
-        .item()
+    #  Sampling the reads, because that's how tiles are specced.
+    # FastQC 0.12.1 counts non-empty reads (1-based) and samples count <= 10000 or
+    # count % 10 == 0; with the 0-based file-wide index: idx < 10000 or idx % 10 == 9.
+    nonempty_lf = scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0)
+    # read_idx is added by with_row_index below; cast so adding start_index can't overflow
+    global_idx = pl.col("read_idx").cast(pl.UInt64) + start_index
+    sampled_reads_lf = (
+        nonempty_lf.with_row_index("read_idx")
+        .filter((global_idx < NUM_TILES_TO_READ_BEFORE_SAMPLING) | (global_idx % 10 == 9))
+        .drop("read_idx")
     )
+
+    # FastQC takes the split position from the first sampled read;
+    # first makes collect stop after 1 row, so the cost is trivial
+    first_header = sampled_reads_lf.select(get_tile_header().first()).collect().item()
     # None when no read has a quality string (.first() of zero rows gives one null row)
     split_position = (
         get_tile_split_position(first_header) if first_header is not None else None
     )  # scalar Python, called once
 
-    #  Sampling the reads, because that's how tiles are specced
-    sampled_reads_lf = pl.concat(
-        [
-            scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0).head(
-                NUM_TILES_TO_READ_BEFORE_SAMPLING
-            ),
-            scanned_read_lf.filter(pl.col("quality_scores").str.len_bytes() > 0).gather_every(
-                n=10, offset=NUM_TILES_TO_READ_BEFORE_SAMPLING - 1
-            ),
-        ]
-    )
     tile_pos_qual_query = (
         sampled_reads_lf.select(
             parse_tile(get_tile_header(), split_position).alias("tile").cast(pl.Int64),
