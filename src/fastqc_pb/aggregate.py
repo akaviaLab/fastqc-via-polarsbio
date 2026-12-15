@@ -32,7 +32,7 @@ TILE_POS_QUAL_SCHEMA = {
     "tile": pl.Int64,  # FastQC parses tiles as integers ("011" -> 11)
     "position": pl.UInt32,
     "sum_qchar": pl.UInt64,  # sum of ASCII quality codes
-    "n": pl.UInt64,
+    "count": pl.UInt64,
 }
 ADAPTER_POS_SCHEMA = {
     "adapter": pl.String,  # Adapter.name
@@ -59,7 +59,7 @@ class Tables:
         lowercase input is uppercased; other characters are not counted).
         Feeds Per base sequence content, Per base N content and %GC.
     tile_pos_qual : polars.DataFrame
-        ``(tile, position) -> sum_qchar, n``: for each tile and 1-based base position within
+        ``(tile, position) -> sum_qchar, count``: for each tile and 1-based base position within
         the read (as in ``pos_qual``), the sum of quality codes and how many there were.
         ``position`` is **not** ``tile_split_position`` (the header field that holds the
         tile). Follows FastQC 0.12.1's ``PerTileQualityScores.processSequence`` (checked

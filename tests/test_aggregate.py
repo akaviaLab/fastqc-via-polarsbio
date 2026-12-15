@@ -206,7 +206,7 @@ def test_tile_from_description(write_reads) -> None:
         Read(f"SRR1.{i}", "A", phred(30, 1), desc=f"M:1:F:2:{2101 + i % 2}:5:6/1") for i in range(4)
     ]
     t = tables_from_reads(write_reads, reads)
-    assert set(t.tile_pos_qual.select("tile", "n").iter_rows()) == {(2101, 2), (2102, 2)}
+    assert set(t.tile_pos_qual.select("tile", "count").iter_rows()) == {(2101, 2), (2102, 2)}
 
 
 @pytest.mark.parametrize(
@@ -229,7 +229,7 @@ def test_tile_split_fixed_by_first_read(write_reads) -> None:
     reads = [Read("H:1:31:5:6", "A", phred(30, 1)), Read("I:1:9:1:11:1:1", "A", phred(30, 1))]
     t = tables_from_reads(write_reads, reads)
     assert t.tile_split_position == 2
-    assert set(t.tile_pos_qual.select("tile", "n").iter_rows()) == {(31, 1), (9, 1)}
+    assert set(t.tile_pos_qual.select("tile", "count").iter_rows()) == {(31, 1), (9, 1)}
 
 
 def _tile_reads(n) -> list[Read]:
@@ -239,20 +239,20 @@ def _tile_reads(n) -> list[Read]:
 def test_tile_sampling_after_10000_reads(write_reads) -> None:
     t = tables_from_reads(write_reads, _tile_reads(10_050))
     # reads 1..10000 all counted, then 10010, 10020, ..., 10050
-    assert t.tile_pos_qual["n"].to_list() == [10_005]
+    assert t.tile_pos_qual["count"].to_list() == [10_005]
 
 
 def test_tile_sampling_uses_start_index(write_reads) -> None:
     t = tables_from_reads(write_reads, _tile_reads(10_050), start_index=5)
     # global indices 6..10055: 6..10000 (9995 reads) + 10010..10050 (5 reads)
-    assert t.tile_pos_qual["n"].to_list() == [10_000]
+    assert t.tile_pos_qual["count"].to_list() == [10_000]
 
 
 def test_tile_sampling_skips_empty_reads(write_reads) -> None:
     reads = _tile_reads(10_000) + [Read("I:1:F:1:7:0:0", "", "")] * 5 + _tile_reads(10)
     t = tables_from_reads(write_reads, reads)
     # empty reads are not counted: the last 10 are indices 10001..10010, so only 10010 is used
-    assert t.tile_pos_qual["n"].to_list() == [10_001]
+    assert t.tile_pos_qual["count"].to_list() == [10_001]
 
 
 def test_adapter_first_occurrence_only(write_reads) -> None:

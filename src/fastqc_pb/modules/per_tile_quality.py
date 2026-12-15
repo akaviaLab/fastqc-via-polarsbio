@@ -19,7 +19,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
 
     1. Bins: ``base_groups(L, cfg.nogroup)`` with ``L`` = the highest position in
        ``tile_pos_qual``.
-    2. Per tile and position with data: ``m[t, p] = sum_qchar / n - offset``.
+    2. Per tile and position with data: ``m[t, p] = sum_qchar / count - offset``.
     3. Per tile and bin: ``v[t, bin]`` = plain average of ``m[t, p]`` over the bin's
        positions **where that tile has data**; ``0.0`` if it has none in that bin.
     4. Per bin: ``avg[bin]`` = mean of ``v[t, bin]`` over **all** tiles (zeros included).

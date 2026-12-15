@@ -21,7 +21,7 @@ Every module is derived from **mergeable count tables**, built in `aggregate.py`
 | `read_hist` | length, gc_count, n_count, mean_q → count | basic stats, per-seq quality, per-seq GC, length dist |
 | `pos_qual` | position, phred → count | per-base quality, encoding |
 | `pos_base` | position, base → count | per-base content, N content |
-| `tile_pos_qual` | tile, position → sum_q, n | per-tile |
+| `tile_pos_qual` | tile, position → sum_qchar, count | per-tile |
 | `adapter_pos` | adapter, position → count | adapter content |
 | `dup_counts` | first 100k unique seqs (truncated to 50bp when the read is longer than 50bp; FastQC 0.12.1 rule) → count, plus total reads | duplication, overrepresented |
 
