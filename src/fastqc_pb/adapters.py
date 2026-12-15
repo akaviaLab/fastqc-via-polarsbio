@@ -2,32 +2,22 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import polars as pl
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
 
-
-@dataclass(frozen=True)
-class Adapter:
-    """A named sequence (used for both adapters and contaminants).
-
-    Attributes
-    ----------
-    name : str
-        Display name, e.g. ``"Illumina Universal Adapter"`` (an Adapter Content column).
-    seq : str
-        The sequence, uppercase.
-
-    """
-
-    name: str
-    seq: str
+# Schema of a named-sequence table (used for both adapters and contaminants).
+NAMED_SEQUENCES_SCHEMA = {
+    "name": pl.String,  # e.g. "Illumina Universal Adapter" (an Adapter Content column)
+    "seq": pl.String,  # the sequence, uppercase
+}
 
 
-def parse_named_sequences(text: str) -> list[Adapter]:
+def parse_named_sequences(text: str) -> pl.DataFrame:
     """Parse FastQC's adapter/contaminant format.
 
     * Skip blank lines and lines starting with ``#``.
@@ -44,8 +34,9 @@ def parse_named_sequences(text: str) -> list[Adapter]:
 
     Returns
     -------
-    sequences : list of Adapter
-        One :class:`Adapter` per data line, in file order.
+    sequences : polars.DataFrame
+        One row per data line, in file order, with schema
+        :data:`NAMED_SEQUENCES_SCHEMA` (columns ``name`` and ``seq``).
 
     Raises
     ------
@@ -66,11 +57,11 @@ def parse_named_sequences(text: str) -> list[Adapter]:
             raise ValueError(msg)
         _name, _seq = [x.strip() for x in fields]
         _seq = _seq.upper()
-        sequences.append(Adapter(_name, _seq))
-    return sequences
+        sequences.append((_name, _seq))
+    return pl.DataFrame(sequences, schema=NAMED_SEQUENCES_SCHEMA, orient="row")
 
 
-def read_named_sequences(source: str | Path | Traversable) -> list[Adapter]:
+def read_named_sequences(source: str | Path | Traversable) -> pl.DataFrame:
     """Read and parse an adapter or contaminant file.
 
     Callers pass the path from the config, e.g. ``read_named_sequences(cfg.adapters_path)``;
@@ -85,7 +76,7 @@ def read_named_sequences(source: str | Path | Traversable) -> list[Adapter]:
 
     Returns
     -------
-    sequences : list of Adapter
+    sequences : polars.DataFrame
         The parsed entries, in file order (see :func:`parse_named_sequences`).
 
     """

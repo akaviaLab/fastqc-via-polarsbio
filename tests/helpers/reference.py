@@ -18,7 +18,7 @@ from pathlib import Path
 
 import polars as pl
 
-from fastqc_pb.adapters import Adapter
+from fastqc_pb.adapters import NAMED_SEQUENCES_SCHEMA
 from fastqc_pb.aggregate import (
     ADAPTER_POS_SCHEMA,
     DUP_COUNTS_SCHEMA,
@@ -45,7 +45,23 @@ SORT_KEYS = {
 }
 
 
-def parse_named(path: Path) -> list[Adapter]:
+def named_sequences(*pairs: tuple[str, str]) -> pl.DataFrame:
+    """Build a named-sequence table (adapters or contaminants) from ``(name, seq)`` pairs.
+
+    Parameters
+    ----------
+    *pairs : tuple of (str, str)
+        ``(name, seq)`` entries, in list order.
+
+    Returns
+    -------
+    sequences : polars.DataFrame
+        Columns ``name`` and ``seq`` (``NAMED_SEQUENCES_SCHEMA``).
+    """
+    return pl.DataFrame(list(pairs), schema=NAMED_SEQUENCES_SCHEMA, orient="row")
+
+
+def parse_named(path: Path) -> pl.DataFrame:
     """Minimal parser for the bundled adapter/contaminant files (independent of the package).
 
     Parameters
@@ -55,19 +71,19 @@ def parse_named(path: Path) -> list[Adapter]:
 
     Returns
     -------
-    adapters : list of Adapter
-        Entries in file order.
+    adapters : polars.DataFrame
+        Entries in file order (columns ``name`` and ``seq``).
     """
     out = []
     for line in path.read_text().splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         fields = [f for f in line.split("\t") if f.strip()]
-        out.append(Adapter(fields[0].strip(), fields[-1].strip().upper()))
-    return out
+        out.append((fields[0].strip(), fields[-1].strip().upper()))
+    return named_sequences(*out)
 
 
-DEFAULT_ADAPTERS: list[Adapter] = parse_named(DATA_DIR / "adapters.tsv")
+DEFAULT_ADAPTERS: pl.DataFrame = parse_named(DATA_DIR / "adapters.tsv")
 
 
 def default_limits() -> Limits:
@@ -141,7 +157,7 @@ def canonical(df: pl.DataFrame, table: str) -> pl.DataFrame:
 def reference_tables(
     reads: Sequence[Read],
     cfg: Config | None = None,
-    adapters: Sequence[Adapter] | None = None,
+    adapters: pl.DataFrame | None = None,
     filename: str = "test.fastq",
     start_index: int = 0,
 ) -> Tables:
@@ -154,7 +170,7 @@ def reference_tables(
         ``desc`` is used for tiles).
     cfg : Config, optional
         Only ``dup_unique_limit`` is used. ``None`` means ``Config()``.
-    adapters : sequence of Adapter, optional
+    adapters : polars.DataFrame, optional
         ``None`` means the bundled default adapters.
     filename : str, default "test.fastq"
         Stored as ``Tables.filename``.
@@ -167,7 +183,7 @@ def reference_tables(
         All tables in canonical row order with the documented schemas.
     """
     cfg = cfg or Config()
-    adapters = DEFAULT_ADAPTERS if adapters is None else list(adapters)
+    adapters = DEFAULT_ADAPTERS if adapters is None else adapters
 
     read_hist: Counter = Counter()
     pos_qual: Counter = Counter()
@@ -213,10 +229,10 @@ def reference_tables(
                         tile_sum[(tile, pos)] += q
                         tile_n[(tile, pos)] += 1
 
-        for a in adapters:
-            p = upper.find(a.seq)
+        for name, ad_seq in adapters.iter_rows():
+            p = upper.find(ad_seq)
             if p >= 0:
-                adapter_pos[(a.name, p + 1)] += 1
+                adapter_pos[(name, p + 1)] += 1
 
         key = dup_key(seq)
         if key in dup:

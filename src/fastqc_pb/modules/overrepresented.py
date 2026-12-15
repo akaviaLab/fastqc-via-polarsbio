@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from fastqc_pb.adapters import Adapter
+import polars as pl
+
 from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
 from fastqc_pb.limits import Limits
@@ -12,7 +13,7 @@ NAME = "Overrepresented sequences"
 COLUMNS = ["Sequence", "Count", "Percentage", "Possible Source"]
 
 
-def find_contaminant(seq: str, contaminants: list[Adapter]) -> str:
+def find_contaminant(seq: str, contaminants: pl.DataFrame) -> str:
     """FastQC's ``ContaminentFinder.findContaminantHit`` (simplified).
 
     A hit is: the query (or its reverse complement) is a substring of a contaminant,
@@ -24,8 +25,10 @@ def find_contaminant(seq: str, contaminants: list[Adapter]) -> str:
     ----------
     seq : str
         The overrepresented sequence.
-    contaminants : list of Adapter
-        From ``read_named_sequences(cfg.contaminants_path)``.
+    contaminants : polars.DataFrame
+        From ``read_named_sequences(cfg.contaminants_path)``: columns ``name`` and
+        ``seq`` (:data:`~fastqc_pb.adapters.NAMED_SEQUENCES_SCHEMA`). "First in list
+        order" means first by row.
 
     Returns
     -------

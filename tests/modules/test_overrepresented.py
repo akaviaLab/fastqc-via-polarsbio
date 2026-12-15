@@ -6,13 +6,13 @@ import random
 
 import pytest
 
-from fastqc_pb.adapters import Adapter
 from fastqc_pb.modules import overrepresented
 from helpers.fastq import Read, phred, revcomp
 from helpers.modules import get_rows, run_module
+from helpers.reference import named_sequences
 
 UNIVERSAL = "AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC"  # 34bp, in the bundled contaminant list
-CONTAMINANTS = [Adapter("Illumina Universal Adapter", UNIVERSAL), Adapter("Poly", "A" * 30)]
+CONTAMINANTS = named_sequences(("Illumina Universal Adapter", UNIVERSAL), ("Poly", "A" * 30))
 
 
 def rand(rng, n=50) -> str:
@@ -90,5 +90,5 @@ def test_find_contaminant(seq, hit) -> None:
 
 
 def test_find_contaminant_first_in_list_wins() -> None:
-    cs = [Adapter("First", "GATTACAGATTACAGATTACA"), Adapter("Second", "GATTACAGATTACAGATTACA")]
+    cs = named_sequences(("First", "GATTACAGATTACAGATTACA"), ("Second", "GATTACAGATTACAGATTACA"))
     assert overrepresented.find_contaminant("GATTACAGATTACAGATTACA", cs).startswith("First ")

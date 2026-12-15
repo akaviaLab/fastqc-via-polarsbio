@@ -7,7 +7,6 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from fastqc_pb.adapters import Adapter
 from fastqc_pb.aggregate import (
     ADAPTER_POS_SCHEMA,
     DUP_COUNTS_SCHEMA,
@@ -25,7 +24,13 @@ from fastqc_pb.aggregate import (
 from fastqc_pb.config import Config
 from fastqc_pb.reader import Encoding, scan_reads
 from helpers.fastq import Read, phred
-from helpers.reference import DEFAULT_ADAPTERS, SORT_KEYS, canonical, reference_tables
+from helpers.reference import (
+    DEFAULT_ADAPTERS,
+    SORT_KEYS,
+    canonical,
+    named_sequences,
+    reference_tables,
+)
 from helpers.synthetic import FILES
 
 TABLES = list(SORT_KEYS)
@@ -382,7 +387,7 @@ def test_adapter_first_occurrence_only(write_reads) -> None:
         Read("once", "C" * 10 + ad, phred(30, 22)),  # position 11
         Read("none", "C" * 22, phred(30, 22)),
     ]
-    t = tables_from_reads(write_reads, reads, adapters=[Adapter("U", ad)])
+    t = tables_from_reads(write_reads, reads, adapters=named_sequences(("U", ad)))
     assert set(t.adapter_pos.iter_rows()) == {("U", 3, 1), ("U", 11, 1)}
 
 

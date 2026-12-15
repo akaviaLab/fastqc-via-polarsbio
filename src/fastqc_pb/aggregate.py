@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from fastqc_pb.adapters import Adapter
 from fastqc_pb.config import Config
 from fastqc_pb.reader import Encoding
 
@@ -36,7 +35,7 @@ TILE_POS_QUAL_SCHEMA = {
     "count": pl.UInt64,
 }
 ADAPTER_POS_SCHEMA = {
-    "adapter": pl.String,  # Adapter.name
+    "adapter": pl.String,  # the adapter's ``name``
     "first_pos": pl.UInt32,  # 1-based position of the adapter's FIRST occurrence in the read
     "count": pl.UInt64,
 }
@@ -221,7 +220,7 @@ def parse_tile(header: pl.Expr, split_position: int | None) -> pl.Expr:
 def compute_tables(
     scanned_read_lf: pl.LazyFrame,
     cfg: Config,
-    adapters: list[Adapter],
+    adapters: pl.DataFrame,
     filename: str,
     start_index: int = 0,
 ) -> Tables:
@@ -237,8 +236,10 @@ def compute_tables(
         Reads from ``reader.scan_reads``.
     cfg : Config
         Run options; ``cfg.dup_unique_limit`` caps ``dup_counts``.
-    adapters : list of Adapter
-        Adapters to search for (``adapter_pos`` uses their ``name``).
+    adapters : polars.DataFrame
+        Adapters to search for, with schema
+        :data:`~fastqc_pb.adapters.NAMED_SEQUENCES_SCHEMA` (``adapter_pos`` uses their
+        ``name``).
     filename : str
         Stored in ``Tables.filename`` (file name without directory).
     start_index : int, default 0
