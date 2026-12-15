@@ -38,6 +38,11 @@ markers = [
     "merge: merge_tables tests (skip with `-m 'not merge'` until it is implemented)",
 ]
 
+[tool.pyrefly]
+# Mirror pytest's `pythonpath = ["tests"]` so `import helpers...` resolves in the IDE.
+search-path = ["src", "tests"]
+python-interpreter-path = ".venv/bin/python"
+
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
