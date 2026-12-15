@@ -6,7 +6,7 @@ import pytest
 
 from fastqc_pb.modules import per_base_content
 from helpers.fastq import Read, phred
-from helpers.modules import rows, run_module, same
+from helpers.modules import get_rows, run_module, same
 
 
 def test_exact_percentages() -> None:
@@ -14,7 +14,7 @@ def test_exact_percentages() -> None:
     res = run_module(per_base_content, reads)
     assert res.name == "Per base sequence content"
     assert res.columns == ["Base", "G", "A", "T", "C"]
-    assert rows(res) == [
+    assert get_rows(res) == [
         ("1", 0.0, 50.0, 25.0, 25.0),
         ("2", 100.0, 0.0, 0.0, 0.0),
         ("3", 0.0, 0.0, pytest.approx(100 / 3), pytest.approx(200 / 3)),  # N excluded
@@ -41,10 +41,10 @@ def test_status(counts, status) -> None:
 
 
 def test_bin_without_acgt_is_zero() -> None:
-    assert rows(run_module(per_base_content, same("N", 2, 3))) == [("1", 0.0, 0.0, 0.0, 0.0)]
+    assert get_rows(run_module(per_base_content, same("N", 2, 3))) == [("1", 0.0, 0.0, 0.0, 0.0)]
 
 
 def test_grouped_bin_sums_counts() -> None:
     seq = "C" * 9 + "AT" + "C" * 69
-    got = rows(run_module(per_base_content, same(seq, 30, 3)))
+    got = get_rows(run_module(per_base_content, same(seq, 30, 3)))
     assert got[9] == ("10-11", 0.0, 50.0, 50.0, 0.0)

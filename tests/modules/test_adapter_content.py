@@ -7,7 +7,7 @@ import pytest
 from fastqc_pb.config import Config
 from fastqc_pb.modules import adapter_content
 from helpers.fastq import Read, phred
-from helpers.modules import rows, run_module
+from helpers.modules import get_rows, run_module
 
 AD = "AGATCGGAAGAG"
 NAMES = [
@@ -38,7 +38,7 @@ def test_cumulative_percentages() -> None:
     res = run_module(adapter_content, reads)
     assert res.name == "Adapter Content"
     assert res.columns == ["Position", *NAMES]
-    got = rows(res)
+    got = get_rows(res)
     assert [r[0] for r in got] == [str(p) for p in range(1, 10)]  # 20 - 12 + 1 positions
     assert [r[1] for r in got] == [0.0, 0.0, 10.0, 10.0, 10.0, 15.0, 15.0, 15.0, 15.0]
     assert all(v == 0.0 for r in got for v in r[2:])
@@ -62,7 +62,7 @@ def test_reads_shorter_than_adapters_warn_with_no_rows() -> None:
 
 def test_grouped_positions() -> None:
     reads = with_adapter(11, 10, length=100, prefix="a") + with_adapter(None, 90, length=100)
-    got = rows(run_module(adapter_content, reads))
+    got = get_rows(run_module(adapter_content, reads))
     assert len(got) == 49  # span 89 -> interval 2 -> 9 + 40 bins
     assert got[9][0] == "10-11" and got[9][1] == pytest.approx(5.0)  # mean of 0% and 10%
     assert got[-1][0] == "88-89" and got[-1][1] == pytest.approx(10.0)
@@ -70,7 +70,7 @@ def test_grouped_positions() -> None:
 
 def test_polya_column() -> None:
     reads = [Read("p", "C" * 4 + "A" * 16, phred(30, 20))] + with_adapter(None, 99)
-    got = rows(run_module(adapter_content, reads))
+    got = get_rows(run_module(adapter_content, reads))
     assert got[4][5] == pytest.approx(1.0)  # PolyA from position 5
     assert got[3][5] == 0.0
 
@@ -81,6 +81,6 @@ def test_custom_adapters(tmp_path) -> None:
     reads = [Read("x", "TT" + "CCCCGGGG" + "TT", phred(30, 12))] + with_adapter(None, 9, length=12)
     res = run_module(adapter_content, reads, cfg=Config(adapters_path=p))
     assert res.columns == ["Position", "MyAd"]
-    got = rows(res)
+    got = get_rows(res)
     assert len(got) == 12 - 8 + 1
     assert got[2] == ("3", pytest.approx(10.0))

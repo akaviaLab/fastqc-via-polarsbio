@@ -9,7 +9,7 @@ import pytest
 from fastqc_pb.adapters import Adapter
 from fastqc_pb.modules import overrepresented
 from helpers.fastq import Read, phred, revcomp
-from helpers.modules import rows, run_module
+from helpers.modules import get_rows, run_module
 
 UNIVERSAL = "AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC"  # 34bp, in the bundled contaminant list
 CONTAMINANTS = [Adapter("Illumina Universal Adapter", UNIVERSAL), Adapter("Poly", "A" * 30)]
@@ -34,13 +34,13 @@ def test_exact_rows_and_fail() -> None:
     res = run_module(overrepresented, build({X: 20, Y: 5}, 1000))
     assert res.name == "Overrepresented sequences"
     assert res.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
-    assert rows(res) == [(X, 20, 2.0, "No Hit"), (Y, 5, 0.5, "No Hit")]
+    assert get_rows(res) == [(X, 20, 2.0, "No Hit"), (Y, 5, 0.5, "No Hit")]
     assert res.status == "fail"
 
 
 def test_warn_when_only_below_error() -> None:
     res = run_module(overrepresented, build({Y: 5}, 1000))
-    assert [r[0] for r in rows(res)] == [Y]
+    assert [r[0] for r in get_rows(res)] == [Y]
     assert res.status == "warn"
 
 
@@ -53,7 +53,7 @@ def test_pass_with_empty_table() -> None:
 
 def test_ties_sorted_by_sequence() -> None:
     a, b = "C" * 50, "A" * 50
-    got = rows(run_module(overrepresented, build({a: 3, b: 3}, 1000)))
+    got = get_rows(run_module(overrepresented, build({a: 3, b: 3}, 1000)))
     assert [r[0] for r in got] == [b, a]
 
 
@@ -62,13 +62,13 @@ def test_long_reads_truncated_to_50() -> None:
     head = rand(rng, 50)
     reads = [Read(f"r{i}", head + rand(rng, 50), phred(30, 100)) for i in range(20)]
     reads += [Read(f"u{i}", rand(rng, 100), phred(30, 100)) for i in range(980)]
-    got = rows(run_module(overrepresented, reads))
+    got = get_rows(run_module(overrepresented, reads))
     assert got[0][:3] == (head, 20, 2.0)
 
 
 def test_possible_source_from_contaminants() -> None:
     query = UNIVERSAL + "GATTACAGATTACAGA"
-    got = rows(run_module(overrepresented, build({query: 20}, 1000)))
+    got = get_rows(run_module(overrepresented, build({query: 20}, 1000)))
     assert got[0][3] == "Illumina Universal Adapter (100% over 34bp)"
 
 

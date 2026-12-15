@@ -7,7 +7,7 @@ import pytest
 
 from fastqc_pb.modules import per_seq_quality
 from helpers.fastq import Read, phred
-from helpers.modules import rows, run_module, same
+from helpers.modules import get_rows, run_module, same
 
 
 def test_histogram_exact() -> None:
@@ -20,7 +20,7 @@ def test_histogram_exact() -> None:
     res = run_module(per_seq_quality, reads)
     assert res.name == "Per sequence quality scores"
     assert res.columns == ["Quality", "Count"]
-    assert rows(res) == [(20, 1.0)] + [(q, 0.0) for q in range(21, 30)] + [(30, 2.0)]
+    assert get_rows(res) == [(20, 1.0)] + [(q, 0.0) for q in range(21, 30)] + [(30, 2.0)]
     assert res.table.schema["Quality"].is_integer()
     assert res.table.schema["Count"] == pl.Float64
     assert res.status == "pass"

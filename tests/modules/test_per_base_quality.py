@@ -9,7 +9,7 @@ import pytest
 from fastqc_pb.config import Config
 from fastqc_pb.modules import per_base_quality
 from helpers.fastq import Read, phred
-from helpers.modules import rows, run_module, same
+from helpers.modules import get_rows, run_module, same
 
 NaN = float("nan")
 
@@ -36,7 +36,7 @@ def test_exact_values_101_reads() -> None:
         "90th Percentile",
     ]
     approx_rows(
-        rows(res),
+        get_rows(res),
         [
             ("1", 30.0, 30.0, 30.0, 30.0, 30.0, 30.0),
             # 51 x Q20 + 50 x Q40; thresholds 101*p//100 -> 50, 25, 75, 10, 90
@@ -49,13 +49,13 @@ def test_exact_values_101_reads() -> None:
 
 def test_percentiles_nan_at_or_below_100_bases() -> None:
     res = run_module(per_base_quality, same("ACG", 2, 100))
-    approx_rows(rows(res), [(str(p), 2.0, NaN, NaN, NaN, NaN, NaN) for p in (1, 2, 3)])
+    approx_rows(get_rows(res), [(str(p), 2.0, NaN, NaN, NaN, NaN, NaN) for p in (1, 2, 3)])
     assert res.status == "pass"  # NaN quartiles/medians are skipped
 
 
 def test_positions_with_few_bases_are_nan() -> None:
     reads = same("ACG", 30, 101) + same("ACGTA", 20, 50, prefix="s")
-    got = rows(run_module(per_base_quality, reads))
+    got = get_rows(run_module(per_base_quality, reads))
     assert got[2][2] == pytest.approx(30.0)  # position 3: 151 bases (50 x Q20, 101 x Q30)
     assert got[3][1] == pytest.approx(20.0) and math.isnan(got[3][2])  # position 4: 50 bases
     assert math.isnan(got[4][2])
@@ -66,7 +66,7 @@ def test_bin_averages_positions_and_percentiles_only_over_large_positions() -> N
     q78 = [30] * 78
     reads = [Read(f"a{i}", "A" * 78, phred(q78)) for i in range(101)]
     reads += [Read(f"b{i}", "A" * 79, phred(q78 + [10])) for i in range(10)]
-    last = rows(run_module(per_base_quality, reads))[-1]
+    last = get_rows(run_module(per_base_quality, reads))[-1]
     assert last[0] == "78-79"
     assert last[1] == pytest.approx(20.0)  # mean of position means 30 and 10
     assert last[2] == pytest.approx(30.0)  # median from position 78 only
@@ -76,7 +76,7 @@ def test_grouping_averages() -> None:
     q = [30] * 80
     q[9] = 20  # position 10; position 11 stays 30
     res = run_module(per_base_quality, [Read(f"r{i}", "A" * 80, phred(q)) for i in range(101)])
-    got = rows(res)
+    got = get_rows(res)
     assert len(got) == 45
     assert [r[0] for r in got][8:11] == ["9", "10-11", "12-13"]
     assert got[9][1:] == pytest.approx((25.0,) * 6)
@@ -85,12 +85,12 @@ def test_grouping_averages() -> None:
 
 def test_nogroup() -> None:
     reads = same("A" * 80, 30, 101)
-    assert len(rows(run_module(per_base_quality, reads, cfg=Config(nogroup=True)))) == 80
+    assert len(get_rows(run_module(per_base_quality, reads, cfg=Config(nogroup=True)))) == 80
 
 
 def test_phred64_offset() -> None:
     res = run_module(per_base_quality, [Read(f"r{i}", "ACG", "hhh") for i in range(101)])
-    assert rows(res)[0][1:] == pytest.approx((40.0,) * 6)
+    assert get_rows(res)[0][1:] == pytest.approx((40.0,) * 6)
 
 
 @pytest.mark.parametrize(

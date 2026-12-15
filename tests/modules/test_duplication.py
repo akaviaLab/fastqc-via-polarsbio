@@ -7,7 +7,7 @@ import pytest
 from fastqc_pb.config import Config
 from fastqc_pb.modules import duplication
 from helpers.fastq import Read, phred
-from helpers.modules import rows, run_module
+from helpers.modules import get_rows, run_module
 from helpers.synthetic import duplicates
 
 LABELS = [
@@ -71,7 +71,7 @@ def test_duplicates_fixture_exact() -> None:
     assert res.name == "Sequence Duplication Levels"
     assert res.columns == ["Duplication Level", "Percentage of total"]
     want = {"1": 50 / 180 * 100, "2": 40 / 180 * 100, "5": 50 / 180 * 100, ">10": 40 / 180 * 100}
-    got = rows(res)
+    got = get_rows(res)
     assert [r[0] for r in got] == LABELS
     assert [r[1] for r in got] == [pytest.approx(want.get(lbl, 0.0)) for lbl in LABELS]
     assert res.extra["Total Deduplicated Percentage"] == pytest.approx(82 / 180 * 100)
@@ -103,7 +103,7 @@ def test_correction_applied_after_limit() -> None:
     res = run_module(duplication, reads_from(seqs), cfg=Config(dup_unique_limit=2))
     # corrected counts: d=5 -> 1/(1 - 5/10*4/9) = 9/7 ; d=3 -> 1/(1 - 7/10*6/9) = 15/8
     raw_total = 9 / 7 * 5 + 15 / 8 * 3
-    got = dict(rows(res))
+    got = dict(get_rows(res))
     assert got["5"] == pytest.approx(9 / 7 * 5 / raw_total * 100)
     assert got["3"] == pytest.approx(15 / 8 * 3 / raw_total * 100)
     assert res.extra["Total Deduplicated Percentage"] == pytest.approx(

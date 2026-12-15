@@ -6,7 +6,7 @@ import pytest
 
 from fastqc_pb.modules import per_tile_quality
 from helpers.fastq import Read, phred
-from helpers.modules import rows, run_module, same
+from helpers.modules import get_rows, run_module, same
 
 
 def tile_reads(tile_q: dict[int, int], n: int = 40, length: int = 2) -> list[Read]:
@@ -31,7 +31,7 @@ def test_deviation_values_and_warn_at_exactly_10() -> None:
     assert res.name == "Per tile sequence quality"
     assert res.columns == ["Tile", "Base", "Mean"]
     # average of tile means = 25 -> deviations +5, +5, -10
-    assert rows(res) == [
+    assert get_rows(res) == [
         (1101, "1", pytest.approx(5.0)),
         (1101, "2", pytest.approx(5.0)),
         (1102, "1", pytest.approx(5.0)),
@@ -58,12 +58,12 @@ def test_pass_and_only_negative_deviation_counts() -> None:
 
 def test_tiles_sorted_numerically() -> None:
     res = run_module(per_tile_quality, tile_reads({10: 30, 2: 30}, length=1))
-    assert [r[0] for r in rows(res)] == [2, 10]
+    assert [r[0] for r in get_rows(res)] == [2, 10]
 
 
 def test_old_style_names() -> None:
     reads = [Read(f"HWI:1:{t}:{i}:0", "A", phred(30, 1)) for i in range(5) for t in (7, 8)]
-    assert [r[0] for r in rows(run_module(per_tile_quality, reads))] == [7, 8]
+    assert [r[0] for r in get_rows(run_module(per_tile_quality, reads))] == [7, 8]
 
 
 def test_tiles_from_description() -> None:
@@ -72,7 +72,7 @@ def test_tiles_from_description() -> None:
         for i in range(10)
     ]
     res = run_module(per_tile_quality, reads)
-    assert rows(res) == [(2101, "1", pytest.approx(-5.0)), (2102, "1", pytest.approx(5.0))]
+    assert get_rows(res) == [(2101, "1", pytest.approx(-5.0)), (2102, "1", pytest.approx(5.0))]
 
 
 def test_bin_averages_position_means_where_tile_has_data() -> None:
@@ -82,7 +82,7 @@ def test_bin_averages_position_means_where_tile_has_data() -> None:
         reads.append(Read(f"S:1:F:1:1:{i}:1", "A" * 79, phred([30] * 78 + [10])))
         reads.append(Read(f"S:1:F:1:1:{i}:2", "A" * 78, phred(30, 78)))
         reads.append(Read(f"S:1:F:1:2:{i}:3", "A" * 79, phred(30, 79)))
-    got = {(t, b): m for t, b, m in rows(run_module(per_tile_quality, reads))}
+    got = {(t, b): m for t, b, m in get_rows(run_module(per_tile_quality, reads))}
     # tile 1: mean of position means (30 + 10) / 2 = 20 (not pooled 23.3); tile 2: 30
     assert got[(1, "78-79")] == pytest.approx(-5.0)
     assert got[(2, "78-79")] == pytest.approx(5.0)
@@ -91,7 +91,7 @@ def test_bin_averages_position_means_where_tile_has_data() -> None:
 def test_tile_without_data_in_bin_counts_as_zero() -> None:
     # tile 1 reads are 1bp, tile 2 reads are 2bp: at position 2 tile 1 has no data -> 0.0
     reads = tile_reads({1: 30}, n=5, length=1) + tile_reads({2: 30}, n=5, length=2)
-    got = {(t, b): m for t, b, m in rows(run_module(per_tile_quality, reads))}
+    got = {(t, b): m for t, b, m in get_rows(run_module(per_tile_quality, reads))}
     assert got[(1, "1")] == pytest.approx(0.0) and got[(2, "1")] == pytest.approx(0.0)
     assert got[(1, "2")] == pytest.approx(-15.0)  # 0 - (0 + 30) / 2
     assert got[(2, "2")] == pytest.approx(15.0)
@@ -100,6 +100,6 @@ def test_tile_without_data_in_bin_counts_as_zero() -> None:
 
 def test_grouped_bins() -> None:
     res = run_module(per_tile_quality, tile_reads({1: 30, 2: 30}, n=3, length=80))
-    got = rows(res)
+    got = get_rows(res)
     assert len(got) == 2 * 45
     assert [r[1] for r in got[:11]] == [str(i) for i in range(1, 10)] + ["10-11", "12-13"]

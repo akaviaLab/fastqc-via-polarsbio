@@ -49,7 +49,7 @@ def run_module(
     return module.compute(tables, cfg, limits)
 
 
-def rows(result: ModuleResult) -> list[tuple]:
+def get_rows(result: ModuleResult) -> list[tuple]:
     """The result table as a list of row tuples."""
     return result.table.rows()
 
