@@ -36,9 +36,14 @@ class Config:
         Custom limits file (FastQC ``--limits`` format).
     dup_unique_limit : int, default 100_000
         How many distinct sequences the duplication module tracks
-        before it stops adding new ones (FastQC uses 100,000).
+        before it stops adding new ones (FastQC uses 100,000). Must be at least 1.
     fmt : {"auto", "fastq", "bam"}, default "auto"
         Input format; ``"auto"`` detects from the file extension.
+
+    Raises
+    ------
+    ValueError
+        ``dup_unique_limit`` is less than 1.
     """
 
     nogroup: bool = False
@@ -48,3 +53,9 @@ class Config:
     limits_path: Path | None = None
     dup_unique_limit: int = 100_000
     fmt: Format = "auto"
+
+    def __post_init__(self) -> None:
+        """Validate the options."""
+        if self.dup_unique_limit < 1:
+            msg = f"dup_unique_limit must be at least 1, got {self.dup_unique_limit}"
+            raise ValueError(msg)

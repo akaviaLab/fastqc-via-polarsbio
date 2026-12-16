@@ -480,6 +480,13 @@ def test_dup_count_at_limit_uses_read_offset(write_reads) -> None:
     assert not_reached.dup_count_at_limit == 105  # the chunk's last read
 
 
+def test_dup_count_at_limit_read_offset_beyond_uint32(write_reads) -> None:
+    """The row index is UInt32; adding a large ``read_offset`` must not wrap around."""
+    reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AAAA", "CCCC"])]
+    t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=2), read_offset=2**32 - 1)
+    assert t.dup_count_at_limit == 2**32 + 1
+
+
 def test_start_index_and_read_offset_are_independent(write_reads) -> None:
     """A later chunk of a file whose earlier chunks held empty reads: the two offsets
     differ (non-empty reads vs all reads), and each drives only its own table."""

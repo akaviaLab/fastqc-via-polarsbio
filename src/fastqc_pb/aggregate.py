@@ -387,7 +387,10 @@ def compute_tables(
     dup_query = (
         scanned_read_lf.with_row_index("idx")
         .group_by(seq.str.slice(0, 50).alias("seq"))
-        .agg(count=pl.len().cast(pl.UInt64), first_idx=pl.col("idx").min() + read_offset)
+        .agg(
+            count=pl.len().cast(pl.UInt64),
+            first_idx=pl.col("idx").cast(pl.UInt64).min() + read_offset,
+        )
         .sort("first_idx")
         .head(cfg.dup_unique_limit)
     )
