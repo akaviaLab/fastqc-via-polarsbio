@@ -69,7 +69,7 @@ def assert_tables_equal(got: Tables, want: Tables) -> None:
             raise AssertionError(f"{t}: {e}") from e
     assert got.tile_split_position == want.tile_split_position
     assert got.tiles_disabled == want.tiles_disabled
-    assert got.dup_count_at_limit == want.dup_count_at_limit
+    assert got.read_count_at_dup_limit == want.read_count_at_dup_limit
     assert got.total_reads == want.total_reads
     assert got.min_qchar == want.min_qchar
     assert got.filename == want.filename
@@ -461,30 +461,30 @@ def test_dup_unique_limit(write_reads) -> None:
     t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3))
     # AAAA, CCCC, GGGG tracked; the limit is reached at read 4; TTTT/ACGT never tracked
     assert dict(t.dup_counts.iter_rows()) == {"AAAA": 3, "CCCC": 2, "GGGG": 1}
-    assert t.dup_count_at_limit == 4
+    assert t.read_count_at_dup_limit == 4
     assert t.total_reads == 8
 
 
 def test_dup_limit_not_reached(write_reads) -> None:
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AAAA", "AAAA", "CCCC"])]
     t = tables_from_reads(write_reads, reads)
-    assert t.dup_count_at_limit == 3
+    assert t.read_count_at_dup_limit == 3
 
 
-def test_dup_count_at_limit_uses_read_offset(write_reads) -> None:
+def test_read_count_at_dup_limit_uses_read_offset(write_reads) -> None:
     seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "TTTT"]
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
     reached = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3), read_offset=100)
-    assert reached.dup_count_at_limit == 104  # GGGG is the 4th read of this chunk
+    assert reached.read_count_at_dup_limit == 104  # GGGG is the 4th read of this chunk
     not_reached = tables_from_reads(write_reads, reads, read_offset=100)
-    assert not_reached.dup_count_at_limit == 105  # the chunk's last read
+    assert not_reached.read_count_at_dup_limit == 105  # the chunk's last read
 
 
-def test_dup_count_at_limit_read_offset_beyond_uint32(write_reads) -> None:
+def test_read_count_at_dup_limit_read_offset_beyond_uint32(write_reads) -> None:
     """The row index is UInt32; adding a large ``read_offset`` must not wrap around."""
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AAAA", "CCCC"])]
     t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=2), read_offset=2**32 - 1)
-    assert t.dup_count_at_limit == 2**32 + 1
+    assert t.read_count_at_dup_limit == 2**32 + 1
 
 
 def test_start_index_and_read_offset_are_independent(write_reads) -> None:
@@ -495,7 +495,7 @@ def test_start_index_and_read_offset_are_independent(write_reads) -> None:
     cfg = Config(dup_unique_limit=3)
     got = tables_from_reads(write_reads, reads, cfg=cfg, start_index=5, read_offset=12)
     want = reference_tables(reads, cfg, filename="r.fastq", start_index=5, read_offset=12)
-    assert want.dup_count_at_limit == 16
+    assert want.read_count_at_dup_limit == 16
     assert want.tile_pos_qual["count"].to_list() == [10_000]  # 9995 + 5, as with start 5
     assert_tables_equal(got, want)
 
@@ -530,7 +530,7 @@ def _split_merge(reads, k, cfg=None) -> Tables:
     b = reference_tables(
         reads[k:], cfg, filename="x.fastq", start_index=nonempty_before, read_offset=k
     )
-    return merge_tables(a, b, cfg.dup_unique_limit)
+    return merge_tables(a, b, cfg)
 
 
 @pytest.mark.merge
@@ -602,7 +602,7 @@ def test_merge_dup_respects_limit() -> None:
         start_index=2,
         read_offset=2,
     )
-    m = merge_tables(a, b, cfg.dup_unique_limit)
+    m = merge_tables(a, b, cfg)
     counts = dict(m.dup_counts.iter_rows())
     assert len(counts) == 3
     assert counts["AAAA"] == 2 and counts["CCCC"] == 1
@@ -615,7 +615,7 @@ def test_merge_does_not_mutate_inputs() -> None:
     a = reference_tables(reads[:50])
     b = reference_tables(reads[50:], start_index=50, read_offset=50)
     a_before = a.pos_qual.clone()
-    merge_tables(a, b)
+    merge_tables(a, b, Config())
     assert_frame_equal(a.pos_qual, a_before)
     assert a.total_reads == 50
 
@@ -624,7 +624,7 @@ def test_merge_does_not_mutate_inputs() -> None:
 def test_merge_min_qchar_and_filename() -> None:
     a = reference_tables([Read("a", "A", "I")], filename="first.fq")
     b = reference_tables([Read("b", "A", "#")], filename="second.fq", start_index=1, read_offset=1)
-    m = merge_tables(a, b)
+    m = merge_tables(a, b, Config())
     assert m.min_qchar == 35
     assert m.filename == "first.fq"
     assert isinstance(m.pos_qual, pl.DataFrame)

@@ -18,6 +18,10 @@ from fastqc_pb.config import Config
 from fastqc_pb.reader import Encoding, detect_encoding
 
 NUM_TILES_TO_READ_BEFORE_SAMPLING = 10000
+# After the first NUM_TILES_TO_READ_BEFORE_SAMPLING reads, FastQC samples every 10th read
+TILE_SAMPLING_INTERVAL = 10
+# FastQC's duplication module keeps only the first 50bp of reads longer than that
+DUP_SEQ_LENGTH = 50
 # Schemas of the tables (names -> dtypes). Tests check these exactly.
 READ_HIST_SCHEMA = {
     "length": pl.UInt32,  # read length
@@ -116,7 +120,7 @@ class Tables:
             versions used "longer than 75bp").
         Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
         tracked; occurrences of tracked values keep being counted after the limit.
-    dup_count_at_limit : int
+    read_count_at_dup_limit : int
         Global 1-based index (``read_offset`` + 1-based index within this chunk) of the
         read that added the ``cfg.dup_unique_limit``-th distinct ``seq``; if the limit was
         never reached, the global index of this chunk's last read (``read_offset +
@@ -139,7 +143,7 @@ class Tables:
     dup_counts: pl.DataFrame
     tile_split_position: int | None
     tiles_disabled: bool
-    dup_count_at_limit: int
+    read_count_at_dup_limit: int
     total_reads: int
     min_qchar: int | None
     filename: str
@@ -281,7 +285,7 @@ def compute_tables(
         tiles of separately computed chunks merge exactly.
     read_offset : int, default 0
         Number of reads (**all** reads, empty ones included) in the file before this chunk
-        (0 for a whole file or the first chunk). Used only for ``dup_count_at_limit``, so
+        (0 for a whole file or the first chunk). Used only for ``read_count_at_dup_limit``, so
         it is a global read index. Differs from ``start_index`` when earlier chunks hold
         reads with an empty quality string.
 
@@ -343,7 +347,10 @@ def compute_tables(
     global_idx = pl.col("read_idx").cast(pl.UInt64) + start_index
     sampled_reads_lf = (
         nonempty_lf.with_row_index("read_idx")
-        .filter((global_idx < NUM_TILES_TO_READ_BEFORE_SAMPLING) | (global_idx % 10 == 9))
+        .filter(
+            (global_idx < NUM_TILES_TO_READ_BEFORE_SAMPLING)
+            | (global_idx % TILE_SAMPLING_INTERVAL == TILE_SAMPLING_INTERVAL - 1)
+        )
         .drop("read_idx")
     )
 
@@ -386,7 +393,7 @@ def compute_tables(
 
     dup_query = (
         scanned_read_lf.with_row_index("idx")
-        .group_by(seq.str.slice(0, 50).alias("seq"))
+        .group_by(seq.str.slice(0, DUP_SEQ_LENGTH).alias("seq"))
         .agg(
             count=pl.len().cast(pl.UInt64),
             first_idx=pl.col("idx").cast(pl.UInt64).min() + read_offset,
@@ -413,7 +420,7 @@ def compute_tables(
         tile_pos_qual_df = pl.DataFrame(schema=TILE_POS_QUAL_SCHEMA)
 
     total_reads = read_hist_df.select(pl.col("count")).sum().item()
-    dup_count_at_limit = (
+    read_count_at_dup_limit = (
         dup_df["first_idx"][-1] + 1
         if dup_df.height == cfg.dup_unique_limit
         else read_offset + total_reads
@@ -429,14 +436,14 @@ def compute_tables(
         dup_counts=dup_counts_df,
         tile_split_position=split_position,
         tiles_disabled=tiles_disabled,
-        dup_count_at_limit=dup_count_at_limit,
+        read_count_at_dup_limit=read_count_at_dup_limit,
         total_reads=total_reads,
         min_qchar=pos_qual_df.select(pl.col("qchar")).min().item(),
         filename=filename,
     )
 
 
-def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Tables:
+def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
     """Combine the tables of two chunks as if they had been computed on ``a`` then ``b``.
 
     Count tables are summed per key, ``total_reads`` adds, ``min_qchar`` is the min,
@@ -448,13 +455,13 @@ def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Table
     is ``a``'s if set, else ``b``'s; the result is disabled (empty tile table) if either
     input is, or if both have a split position and they differ.
 
-    ``dup_counts`` and ``dup_count_at_limit`` depend on read order. They assume ``b`` was
+    ``dup_counts`` and ``read_count_at_dup_limit`` depend on read order. They assume ``b`` was
     computed with ``read_offset`` = ``a``'s read offset + ``a.total_reads``.
-    ``dup_count_at_limit`` is ``a``'s if ``a`` reached the limit (``a.dup_counts`` has
-    ``dup_unique_limit`` rows), else ``b``'s. The merge is exact only while the combined
-    number of distinct ``seq`` values is at most ``dup_unique_limit``. Beyond that, it
+    ``read_count_at_dup_limit`` is ``a``'s if ``a`` reached the limit (``a.dup_counts`` has
+    ``cfg.dup_unique_limit`` rows), else ``b``'s. The merge is exact only while the combined
+    number of distinct ``seq`` values is at most ``cfg.dup_unique_limit``. Beyond that, it
     approximates: keys of ``b`` not already in ``a`` are added until the limit is reached,
-    and ``dup_count_at_limit`` may be later than FastQC's.
+    and ``read_count_at_dup_limit`` may be later than FastQC's.
 
     Parameters
     ----------
@@ -462,8 +469,9 @@ def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Table
         Tables of the earlier chunk.
     b : Tables
         Tables of the later chunk.
-    dup_unique_limit : int, default 100_000
-        Same value as ``cfg.dup_unique_limit`` used for both chunks.
+    cfg : Config
+        The config both chunks were computed with. Only ``cfg.dup_unique_limit`` is used:
+        it tells whether ``a`` reached the limit and caps the merged ``dup_counts``.
 
     Returns
     -------

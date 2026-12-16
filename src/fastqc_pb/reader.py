@@ -121,7 +121,7 @@ def scan_reads(read_path: str | Path, fmt: Format = "auto") -> pl.LazyFrame:
     if fmt == "fastq":
         reads = pb.scan_fastq(str(read_path))
     elif fmt == "bam":
-        is_rev = pl.col("flags") & 16 != 0
+        is_rev = pl.col("flags") & 16 != 0  # SAM flag 0x10: read is reverse-complemented
         reads = pb.scan_bam(str(read_path)).select(
             pl.col("name"),
             pl.lit(None, dtype=pl.String).alias("description"),

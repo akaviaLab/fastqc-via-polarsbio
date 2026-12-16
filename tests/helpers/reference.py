@@ -178,7 +178,7 @@ def reference_tables(
     start_index : int, default 0
         Non-empty reads before this chunk (for tile sampling).
     read_offset : int, default 0
-        All reads before this chunk (for ``dup_count_at_limit``).
+        All reads before this chunk (for ``read_count_at_dup_limit``).
 
     Returns
     -------
@@ -265,7 +265,9 @@ def reference_tables(
         dup_counts=frame(list(dup.items()), DUP_COUNTS_SCHEMA, "dup_counts"),
         tile_split_position=None if tiles_disabled else split_pos,
         tiles_disabled=tiles_disabled,
-        dup_count_at_limit=(read_offset + len(reads) if count_at_limit is None else count_at_limit),
+        read_count_at_dup_limit=(
+            read_offset + len(reads) if count_at_limit is None else count_at_limit
+        ),
         total_reads=len(reads),
         min_qchar=min_qchar,
         filename=filename,

@@ -6,6 +6,8 @@ import numpy as np
 
 SINGLE_BIN_READ_SIZE = 75
 TOO_BIG_READ = 10**20
+# Positions 1..UNGROUPED_POSITIONS always get a bin each; grouping starts after them
+UNGROUPED_POSITIONS = 9
 
 
 def linear_interval(max_len: int) -> int:
@@ -33,19 +35,25 @@ def linear_interval(max_len: int) -> int:
 
     Raises
     ------
-    ValueError - if the reads are larger than TOO_BIG_SIZE (defined above, as 10**20)
+    ValueError
+        If ``max_len`` is at least :data:`TOO_BIG_READ`.
     """
+    if max_len >= TOO_BIG_READ:
+        msg = f"Reads seem too big, and have gone over {TOO_BIG_READ} bp."
+        raise ValueError(msg)
     if max_len <= SINGLE_BIN_READ_SIZE:
         return 1
-    candidate_intervals = np.array([2, 5, 10])
-    while candidate_intervals.max() < (10**10):
-        group_counts = np.ceil(9 + ((max_len - 9) / candidate_intervals))
+    # uint64: for max_len < TOO_BIG_READ the largest candidate tried is 10**19, which
+    # overflows int64; the loop always ends because group_counts shrink as intervals grow
+    candidate_intervals = np.array([2, 5, 10], dtype=np.uint64)
+    while True:
+        group_counts = np.ceil(
+            UNGROUPED_POSITIONS + ((max_len - UNGROUPED_POSITIONS) / candidate_intervals)
+        )
         smaller_than = np.argwhere(group_counts < SINGLE_BIN_READ_SIZE)
         if len(smaller_than):
-            return candidate_intervals[smaller_than.min()]
+            return int(candidate_intervals[smaller_than.min()])
         candidate_intervals *= 10
-    msg = f"Reads seem too big, and have gone over {TOO_BIG_READ} bp."
-    raise (ValueError(msg))
 
 
 def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
@@ -90,8 +98,10 @@ def base_groups(max_len: int, nogroup: bool = False) -> list[tuple[int, int]]:
     interval = 1 if nogroup else linear_interval(max_len=max_len)
     start = 1
     while start <= max_len:
-        _interval = 1 if start < 10 else interval
-        if start == 10 and _interval > 10:  # Kind of stupid FASTQC specific behavior
+        _interval = 1 if start <= UNGROUPED_POSITIONS else interval
+        first_grouped = UNGROUPED_POSITIONS + 1
+        # Kind of stupid FASTQC specific behavior
+        if start == first_grouped and _interval > first_grouped:
             end = _interval - 1
             groups.append((start, end))
             start = _interval

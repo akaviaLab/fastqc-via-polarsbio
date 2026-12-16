@@ -51,7 +51,7 @@ def corrected_count(
     Parameters
     ----------
     count_at_limit : int
-        ``Tables.dup_count_at_limit``.
+        ``Tables.read_count_at_dup_limit`` (FastQC's ``countAtUniqueLimit``).
     total_count : int
         ``Tables.total_reads``.
     dup_level : int
@@ -89,7 +89,8 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     """Compute the Sequence Duplication Levels module from ``tables.dup_counts``.
 
     1. ``collated[d]`` = how many distinct seqs occur exactly ``d`` times.
-    2. For each ``d``: ``c = corrected_count(dup_count_at_limit, total_reads, d, collated[d])``.
+    2. For each ``d``:
+       ``c = corrected_count(read_count_at_dup_limit, total_reads, d, collated[d])``.
        ``dedup_total += c``, ``raw_total += c * d``, and ``total_pct[level_slot(d)] += c * d``.
     3. ``Percentage of total`` = ``total_pct / raw_total * 100``.
 
