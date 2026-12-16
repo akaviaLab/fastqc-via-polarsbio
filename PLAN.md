@@ -42,7 +42,7 @@ src/fastqc_pb/
                        detect_encoding(min_char: int) -> Encoding(name: str, offset: int)
   aggregate.py         @dataclass Tables(...6 tables above..., total_reads, min_qchar, filename, ...)
                        Tables.encoding property = detect_encoding(min_qchar), Sanger if None
-                       compute_tables(lf, cfg, adapters, filename, start_index=0) -> Tables ; merge_tables(a, b, dup_unique_limit=100_000) -> Tables
+                       compute_tables(lf, cfg, adapters, filename, start_index=0, read_offset=0) -> Tables ; merge_tables(a, b, dup_unique_limit=100_000) -> Tables
   grouping.py          base_groups(max_len: int, nogroup: bool) -> list[tuple[int, int]]   # FastQC's exact bins
   limits.py            DEFAULT_LIMITS: dict ; load_limits(path|None) -> dict (parses the file itself)
   adapters.py          read_named_sequences(path|resource) -> list[Adapter(name, seq)] (defaults: config.DEFAULT_ADAPTERS_FILE / DEFAULT_CONTAMINANTS_FILE)

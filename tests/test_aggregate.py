@@ -45,7 +45,7 @@ SCHEMAS = {
 
 
 def tables_from_reads(
-    write_reads, reads, cfg=None, adapters=None, start_index=0, name="r.fastq"
+    write_reads, reads, cfg=None, adapters=None, start_index=0, read_offset=0, name="r.fastq"
 ) -> Tables:
     """compute_tables on reads written to a temp FASTQ."""
     path = write_reads(reads, name)
@@ -55,6 +55,7 @@ def tables_from_reads(
         DEFAULT_ADAPTERS if adapters is None else adapters,
         name,
         start_index=start_index,
+        read_offset=read_offset,
     )
 
 
@@ -470,6 +471,34 @@ def test_dup_limit_not_reached(write_reads) -> None:
     assert t.dup_count_at_limit == 3
 
 
+def test_dup_count_at_limit_uses_read_offset(write_reads) -> None:
+    seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "TTTT"]
+    reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
+    reached = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3), read_offset=100)
+    assert reached.dup_count_at_limit == 104  # GGGG is the 4th read of this chunk
+    not_reached = tables_from_reads(write_reads, reads, read_offset=100)
+    assert not_reached.dup_count_at_limit == 105  # the chunk's last read
+
+
+def test_start_index_and_read_offset_are_independent(write_reads) -> None:
+    """A later chunk of a file whose earlier chunks held empty reads: the two offsets
+    differ (non-empty reads vs all reads), and each drives only its own table."""
+    seqs = ["A", "C", "A", "G"] + ["A"] * 10_046  # 3rd distinct seq at the 4th read
+    reads = [Read(f"I:1:F:1:7:{i}:0", s, phred(30, 1)) for i, s in enumerate(seqs)]
+    cfg = Config(dup_unique_limit=3)
+    got = tables_from_reads(write_reads, reads, cfg=cfg, start_index=5, read_offset=12)
+    want = reference_tables(reads, cfg, filename="r.fastq", start_index=5, read_offset=12)
+    assert want.dup_count_at_limit == 16
+    assert want.tile_pos_qual["count"].to_list() == [10_000]  # 9995 + 5, as with start 5
+    assert_tables_equal(got, want)
+
+
+def test_dup_key_is_uppercased(write_reads) -> None:
+    reads = [Read("a", "acgt", phred(30, 4)), Read("b", "ACGT", phred(30, 4))]
+    t = tables_from_reads(write_reads, reads)
+    assert dict(t.dup_counts.iter_rows()) == {"ACGT": 2}
+
+
 # ---------------------------------------------------------------- Tables properties
 def test_encoding_property() -> None:
     t = reference_tables([Read("a", "AC", "?5")])
@@ -491,7 +520,9 @@ def _split_merge(reads, k, cfg=None) -> Tables:
     cfg = cfg or Config()
     a = reference_tables(reads[:k], cfg, filename="x.fastq")
     nonempty_before = sum(1 for r in reads[:k] if r.qual)
-    b = reference_tables(reads[k:], cfg, filename="x.fastq", start_index=nonempty_before)
+    b = reference_tables(
+        reads[k:], cfg, filename="x.fastq", start_index=nonempty_before, read_offset=k
+    )
     return merge_tables(a, b, cfg.dup_unique_limit)
 
 
@@ -559,7 +590,10 @@ def test_merge_dup_respects_limit() -> None:
     cfg = Config(dup_unique_limit=3)
     a = reference_tables([Read("r", s, phred(30, 4)) for s in ["AAAA", "CCCC"]], cfg)
     b = reference_tables(
-        [Read("r", s, phred(30, 4)) for s in ["GGGG", "TTTT", "AAAA"]], cfg, start_index=2
+        [Read("r", s, phred(30, 4)) for s in ["GGGG", "TTTT", "AAAA"]],
+        cfg,
+        start_index=2,
+        read_offset=2,
     )
     m = merge_tables(a, b, cfg.dup_unique_limit)
     counts = dict(m.dup_counts.iter_rows())
@@ -572,7 +606,7 @@ def test_merge_dup_respects_limit() -> None:
 def test_merge_does_not_mutate_inputs() -> None:
     reads = FILES["uniform_q30.fastq"][0]()
     a = reference_tables(reads[:50])
-    b = reference_tables(reads[50:], start_index=50)
+    b = reference_tables(reads[50:], start_index=50, read_offset=50)
     a_before = a.pos_qual.clone()
     merge_tables(a, b)
     assert_frame_equal(a.pos_qual, a_before)
@@ -582,7 +616,7 @@ def test_merge_does_not_mutate_inputs() -> None:
 @pytest.mark.merge
 def test_merge_min_qchar_and_filename() -> None:
     a = reference_tables([Read("a", "A", "I")], filename="first.fq")
-    b = reference_tables([Read("b", "A", "#")], filename="second.fq", start_index=1)
+    b = reference_tables([Read("b", "A", "#")], filename="second.fq", start_index=1, read_offset=1)
     m = merge_tables(a, b)
     assert m.min_qchar == 35
     assert m.filename == "first.fq"

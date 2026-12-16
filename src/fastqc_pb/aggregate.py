@@ -117,8 +117,12 @@ class Tables:
         Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
         tracked; occurrences of tracked values keep being counted after the limit.
     dup_count_at_limit : int
-        Number of reads processed when the limit was reached
-        (``total_reads`` if it never was). FastQC calls this ``countAtUniqueLimit``.
+        Global 1-based index (``read_offset`` + 1-based index within this chunk) of the
+        read that added the ``cfg.dup_unique_limit``-th distinct ``seq``; if the limit was
+        never reached, the global index of this chunk's last read (``read_offset +
+        total_reads``). FastQC calls this ``countAtUniqueLimit``: its ``count`` covers
+        every read (empty ones too), and it stops updating once the limit is reached
+        (checked with ``javap``).
     total_reads : int
         Number of reads.
     min_qchar : int or None
@@ -164,7 +168,7 @@ class Tables:
         max_length : int
             Longest read length in ``read_hist`` (0 if there are no reads).
         """
-        raise NotImplementedError
+        return self.read_hist.select(pl.col("length")).max().item() or 0
 
 
 def get_tile_header() -> pl.Expr:
@@ -251,6 +255,7 @@ def compute_tables(
     adapters: pl.DataFrame,
     filename: str,
     start_index: int = 0,
+    read_offset: int = 0,
 ) -> Tables:
     """Build all :class:`Tables` in one pass.
 
@@ -274,6 +279,11 @@ def compute_tables(
         Number of reads **with a non-empty quality string** in the file before this chunk
         (0 for a whole file or the first chunk). Used only for tile sampling, so the
         tiles of separately computed chunks merge exactly.
+    read_offset : int, default 0
+        Number of reads (**all** reads, empty ones included) in the file before this chunk
+        (0 for a whole file or the first chunk). Used only for ``dup_count_at_limit``, so
+        it is a global read index. Differs from ``start_index`` when earlier chunks hold
+        reads with an empty quality string.
 
     Returns
     -------
@@ -373,26 +383,39 @@ def compute_tables(
         # also fixes first_pos's Null dtype when there are no adapters
         .cast(pl.Schema(ADAPTER_POS_SCHEMA))
     )
-    # Getting the min qchar should be something like bam_lf.select(pl.col("quality_scores").
-    # str.split(by="").list.sort().list.head(n=1).explode()).min().collect().item()
-    # This is inefficient, since I'd have to sort each read and keep it in memory
-    # A better way would apply something like min after calculating qPOS table something like
-    # q = pl.col("quality_scores").str.split("")
-    # lf.select(qchar = q,
-    # position=pl.int_ranges(1, pl.col("quality_scores").str.len_bytes() + 1, dtype=pl.UInt32))
-    # set up each query for each table as a function that takes LazyFrame
-    # and return LazyFrame.
-    # Then run pl.collect_all on the list of LazyFrames returned by the
-    # functions
-    # pos_qual, pos_base = pl.collect_all([pos_qual_query(lf),
-    # pos_base_query(lf)])
-    read_hist_df, pos_qual_df, pos_base_df, tile_pos_qual_df, adapter_pos_df = pl.collect_all(
-        [read_hist_query, pos_qual_query, pos_base_query, tile_pos_qual_query, adapter_pos_query]
+
+    dup_query = (
+        scanned_read_lf.with_row_index("idx")
+        .group_by(seq.str.slice(0, 50).alias("seq"))
+        .agg(count=pl.len().cast(pl.UInt64), first_idx=pl.col("idx").min() + read_offset)
+        .sort("first_idx")
+        .head(cfg.dup_unique_limit)
     )
-    # This needs to run after the collection, so move it accordingly
+
+    read_hist_df, pos_qual_df, pos_base_df, tile_pos_qual_df, adapter_pos_df, dup_df = (
+        pl.collect_all(
+            [
+                read_hist_query,
+                pos_qual_query,
+                pos_base_query,
+                tile_pos_qual_query,
+                adapter_pos_query,
+                dup_query,
+            ]
+        )
+    )
+    # This needs to run after the collection
     tiles_disabled = tile_pos_qual_df.select(pl.col("tile").is_null().any()).item()
     if tiles_disabled:
         tile_pos_qual_df = pl.DataFrame(schema=TILE_POS_QUAL_SCHEMA)
+
+    total_reads = read_hist_df.select(pl.col("count")).sum().item()
+    dup_count_at_limit = (
+        dup_df["first_idx"][-1] + 1
+        if dup_df.height == cfg.dup_unique_limit
+        else read_offset + total_reads
+    )
+    dup_counts_df = dup_df.drop("first_idx")
 
     return Tables(
         read_hist=read_hist_df,
@@ -400,11 +423,11 @@ def compute_tables(
         pos_base=pos_base_df,
         tile_pos_qual=tile_pos_qual_df,
         adapter_pos=adapter_pos_df,
-        dup_counts=pl.DataFrame(),
+        dup_counts=dup_counts_df,
         tile_split_position=split_position,
         tiles_disabled=tiles_disabled,
-        dup_count_at_limit=0,
-        total_reads=read_hist_df.select(pl.col("count")).sum().item(),
+        dup_count_at_limit=dup_count_at_limit,
+        total_reads=total_reads,
         min_qchar=pos_qual_df.select(pl.col("qchar")).min().item(),
         filename=filename,
     )
@@ -422,10 +445,13 @@ def merge_tables(a: Tables, b: Tables, dup_unique_limit: int = 100_000) -> Table
     is ``a``'s if set, else ``b``'s; the result is disabled (empty tile table) if either
     input is, or if both have a split position and they differ.
 
-    ``dup_counts`` and ``dup_count_at_limit`` depend on read order. The merge is exact only
-    while the combined number of distinct ``seq`` values is at most ``dup_unique_limit``.
-    Beyond that, it approximates: keys of ``b`` not already in ``a`` are added until the
-    limit is reached.
+    ``dup_counts`` and ``dup_count_at_limit`` depend on read order. They assume ``b`` was
+    computed with ``read_offset`` = ``a``'s read offset + ``a.total_reads``.
+    ``dup_count_at_limit`` is ``a``'s if ``a`` reached the limit (``a.dup_counts`` has
+    ``dup_unique_limit`` rows), else ``b``'s. The merge is exact only while the combined
+    number of distinct ``seq`` values is at most ``dup_unique_limit``. Beyond that, it
+    approximates: keys of ``b`` not already in ``a`` are added until the limit is reached,
+    and ``dup_count_at_limit`` may be later than FastQC's.
 
     Parameters
     ----------

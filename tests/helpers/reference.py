@@ -160,6 +160,7 @@ def reference_tables(
     adapters: pl.DataFrame | None = None,
     filename: str = "test.fastq",
     start_index: int = 0,
+    read_offset: int = 0,
 ) -> Tables:
     """Build ``Tables`` the slow, obvious way.
 
@@ -176,6 +177,8 @@ def reference_tables(
         Stored as ``Tables.filename``.
     start_index : int, default 0
         Non-empty reads before this chunk (for tile sampling).
+    read_offset : int, default 0
+        All reads before this chunk (for ``dup_count_at_limit``).
 
     Returns
     -------
@@ -234,13 +237,13 @@ def reference_tables(
             if p >= 0:
                 adapter_pos[(name, p + 1)] += 1
 
-        key = dup_key(seq)
+        key = dup_key(upper)  # FastQC uppercases on read (FastQFile)
         if key in dup:
             dup[key] += 1
         elif count_at_limit is None:
             dup[key] = 1
             if len(dup) == cfg.dup_unique_limit:
-                count_at_limit = i + 1
+                count_at_limit = read_offset + i + 1
 
     def frame(rows, schema, table) -> pl.DataFrame:
         return canonical(pl.DataFrame(rows, schema=schema, orient="row"), table)
@@ -262,7 +265,7 @@ def reference_tables(
         dup_counts=frame(list(dup.items()), DUP_COUNTS_SCHEMA, "dup_counts"),
         tile_split_position=None if tiles_disabled else split_pos,
         tiles_disabled=tiles_disabled,
-        dup_count_at_limit=len(reads) if count_at_limit is None else count_at_limit,
+        dup_count_at_limit=(read_offset + len(reads) if count_at_limit is None else count_at_limit),
         total_reads=len(reads),
         min_qchar=min_qchar,
         filename=filename,
