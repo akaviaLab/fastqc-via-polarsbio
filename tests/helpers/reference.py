@@ -41,7 +41,7 @@ SORT_KEYS = {
     "pos_base": ["position", "base"],
     "tile_pos_qual": ["tile", "position"],
     "adapter_pos": ["adapter", "first_pos"],
-    "dup_counts": ["seq"],
+    "dup_counts": ["first_idx"],
 }
 
 
@@ -194,7 +194,7 @@ def reference_tables(
     tile_sum: defaultdict = defaultdict(int)
     tile_n: defaultdict = defaultdict(int)
     adapter_pos: Counter = Counter()
-    dup: dict[str, int] = {}
+    dup: dict[str, list[int]] = {}
     count_at_limit = None
     min_qchar = None
     split_pos: int | None = None
@@ -239,9 +239,9 @@ def reference_tables(
 
         key = dup_key(upper)  # FastQC uppercases on read (FastQFile)
         if key in dup:
-            dup[key] += 1
+            dup[key][0] += 1
         elif count_at_limit is None:
-            dup[key] = 1
+            dup[key] = [1, read_offset + i]
             if len(dup) == cfg.dup_unique_limit:
                 count_at_limit = read_offset + i + 1
 
@@ -262,7 +262,7 @@ def reference_tables(
         adapter_pos=frame(
             [(*k, v) for k, v in adapter_pos.items()], ADAPTER_POS_SCHEMA, "adapter_pos"
         ),
-        dup_counts=frame(list(dup.items()), DUP_COUNTS_SCHEMA, "dup_counts"),
+        dup_counts=frame([(k, c, i) for k, (c, i) in dup.items()], DUP_COUNTS_SCHEMA, "dup_counts"),
         tile_split_position=None if tiles_disabled else split_pos,
         tiles_disabled=tiles_disabled,
         read_count_at_dup_limit=(

@@ -452,7 +452,7 @@ def test_dup_key_truncation(write_reads) -> None:
         Read("c", "G" * 50 + "A" * 30, phred(30, 80)),  # same first 50bp as s51
     ]
     t = tables_from_reads(write_reads, reads)
-    assert dict(t.dup_counts.iter_rows()) == {s50: 1, "G" * 50: 2}
+    assert list(t.dup_counts.iter_rows()) == [(s50, 1, 0), ("G" * 50, 2, 1)]
 
 
 def test_dup_unique_limit(write_reads) -> None:
@@ -460,7 +460,7 @@ def test_dup_unique_limit(write_reads) -> None:
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
     t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3))
     # AAAA, CCCC, GGGG tracked; the limit is reached at read 4; TTTT/ACGT never tracked
-    assert dict(t.dup_counts.iter_rows()) == {"AAAA": 3, "CCCC": 2, "GGGG": 1}
+    assert list(t.dup_counts.iter_rows()) == [("AAAA", 3, 0), ("CCCC", 2, 1), ("GGGG", 1, 3)]
     assert t.read_count_at_dup_limit == 4
     assert t.total_reads == 8
 
@@ -503,7 +503,7 @@ def test_start_index_and_read_offset_are_independent(write_reads) -> None:
 def test_dup_key_is_uppercased(write_reads) -> None:
     reads = [Read("a", "acgt", phred(30, 4)), Read("b", "ACGT", phred(30, 4))]
     t = tables_from_reads(write_reads, reads)
-    assert dict(t.dup_counts.iter_rows()) == {"ACGT": 2}
+    assert list(t.dup_counts.iter_rows()) == [("ACGT", 2, 0)]
 
 
 # ---------------------------------------------------------------- Tables properties
@@ -603,7 +603,7 @@ def test_merge_dup_respects_limit() -> None:
         read_offset=2,
     )
     m = merge_tables(a, b, cfg)
-    counts = dict(m.dup_counts.iter_rows())
+    counts = dict(m.dup_counts.select("seq", "count").iter_rows())
     assert len(counts) == 3
     assert counts["AAAA"] == 2 and counts["CCCC"] == 1
     assert m.total_reads == 5

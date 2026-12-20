@@ -44,7 +44,7 @@ ADAPTER_POS_SCHEMA = {
     # (each adapter is searched for independently; see Tables.adapter_pos)
     "count": pl.UInt64,
 }
-DUP_COUNTS_SCHEMA = {"seq": pl.String, "count": pl.UInt64}
+DUP_COUNTS_SCHEMA = {"seq": pl.String, "count": pl.UInt64, "first_idx": pl.UInt64}
 
 
 @dataclass
@@ -114,12 +114,14 @@ class Tables:
           at positions it never reaches, and every read (with or without an adapter) stays
           in the denominator at every position.
     dup_counts : polars.DataFrame
-        ``seq -> count`` for duplication/overrepresented. ``seq`` is the read
+        ``seq -> count, first_idx`` for duplication/overrepresented. ``seq`` is the read
         truncated to its first 50bp if the read is longer than 50bp, else the whole read
             (FastQC 0.12.1 ``OverRepresentedSeqs``, checked with ``javap``; older FastQC
             versions used "longer than 75bp").
         Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
         tracked; occurrences of tracked values keep being counted after the limit.
+        first_idx - a 0-based global index of the sequence's first read, and the table is
+        sorted by it
     read_count_at_dup_limit : int
         Global 1-based index (``read_offset`` + 1-based index within this chunk) of the
         read that added the ``cfg.dup_unique_limit``-th distinct ``seq``; if the limit was
@@ -425,7 +427,6 @@ def compute_tables(
         if dup_df.height == cfg.dup_unique_limit
         else read_offset + total_reads
     )
-    dup_counts_df = dup_df.drop("first_idx")
 
     return Tables(
         read_hist=read_hist_df,
@@ -433,7 +434,7 @@ def compute_tables(
         pos_base=pos_base_df,
         tile_pos_qual=tile_pos_qual_df,
         adapter_pos=adapter_pos_df,
-        dup_counts=dup_counts_df,
+        dup_counts=dup_df,
         tile_split_position=split_position,
         tiles_disabled=tiles_disabled,
         read_count_at_dup_limit=read_count_at_dup_limit,
@@ -478,4 +479,101 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
     merged : Tables
         New tables; ``a`` and ``b`` are not modified.
     """
-    raise NotImplementedError
+
+    def _merge_two_dataframes(
+        # pyrefly: ignore[bad-function-definition]
+        a_df: pl.DataFrame,
+        b_df: pl.DataFrame,
+        non_grouping_columns: set[str] = None,
+    ) -> pl.DataFrame:
+        """Group two dataframes by all columns except one, and sum the values in that column.
+
+        This function will group two dataframes with identical columns, by all columns except the
+        non-grouping one (default "count").
+
+        Parameters
+        ----------
+        a_df: pl.DataFrame
+        b_df: pl.DataFrame
+        non_grouping_column: str
+            Which column should be summed and not grouped on. Default: "count"
+
+        Returns
+        -------
+        merged_df: pl.DataFrame
+            A merged DataFrame, as described above.
+
+        Raises
+        ------
+        pl.exceptions.ShapeError if the columns don't match
+        """
+        if non_grouping_columns is None:
+            non_grouping_columns = {"count"}
+        columns_to_group_by = [c for c in a_df.columns if c not in non_grouping_columns]
+        columns_to_sum = [c for c in a_df.columns if c in non_grouping_columns]
+        merged_df = (
+            a_df.vstack(b_df)
+            .group_by(columns_to_group_by)
+            .agg(pl.col(columns_to_sum).sum())
+            .sort(columns_to_group_by)
+        )
+        return merged_df
+
+    param_list_to_unpack: list = []
+    for _attr in ["read_hist", "pos_qual", "pos_base"]:
+        param_list_to_unpack.append(
+            _merge_two_dataframes(a.__getattribute__(_attr), b.__getattribute__(_attr))
+        )
+
+    tiles_disabled = (
+        a.tiles_disabled
+        or b.tiles_disabled
+        or (
+            a.tile_split_position is not None
+            and b.tile_split_position is not None
+            and a.tile_split_position != b.tile_split_position
+        )
+    )
+    if tiles_disabled:
+        param_list_to_unpack.append(pl.DataFrame(schema=TILE_POS_QUAL_SCHEMA))
+    else:
+        param_list_to_unpack.append(
+            _merge_two_dataframes(a.tile_pos_qual, b.tile_pos_qual, {"count", "sum_qchar"})
+        )
+
+    tile_split_position = (
+        a.tile_split_position if a.tile_split_position is not None else b.tile_split_position
+    )
+    param_list_to_unpack.append(_merge_two_dataframes(a.adapter_pos, b.adapter_pos))
+
+    dup_counts = (
+        pl.concat([a.dup_counts, b.dup_counts])
+        .group_by("seq")
+        .agg(pl.col("count").sum(), pl.col("first_idx").min())
+        .sort("first_idx")
+        .head(cfg.dup_unique_limit)
+    )
+    param_list_to_unpack.append(dup_counts)
+
+    if dup_counts.height == cfg.dup_unique_limit:
+        read_count_at_dup_limit = dup_counts["first_idx"][-1] + 1
+    else:
+        read_count_at_dup_limit = b.read_count_at_dup_limit
+
+    if a.min_qchar is None:
+        min_qchar = b.min_qchar
+    elif b.min_qchar is None:
+        min_qchar = a.min_qchar
+    else:
+        min_qchar = min(a.min_qchar, b.min_qchar)
+    param_list_to_unpack.extend(
+        [
+            tile_split_position,
+            tiles_disabled,
+            read_count_at_dup_limit,
+            a.total_reads + b.total_reads,
+            min_qchar,
+            a.filename,
+        ]
+    )
+    return Tables(*param_list_to_unpack)
