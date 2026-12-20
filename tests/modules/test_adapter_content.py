@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import polars as pl
 import pytest
 
 from fastqc_pb.config import Config
@@ -37,7 +38,8 @@ def test_cumulative_percentages() -> None:
     )
     res = run_module(adapter_content, reads)
     assert res.name == "Adapter Content"
-    assert res.columns == ["Position", *NAMES]
+    assert res.table.columns == ["Position", *NAMES]
+    assert res.table.schema == adapter_content.schema(NAMES)
     got = get_rows(res)
     assert [r[0] for r in got] == [str(p) for p in range(1, 10)]  # 20 - 12 + 1 positions
     assert [r[1] for r in got] == [0.0, 0.0, 10.0, 10.0, 10.0, 15.0, 15.0, 15.0, 15.0]
@@ -56,7 +58,8 @@ def test_status(k, status) -> None:
 def test_reads_shorter_than_adapters_warn_with_no_rows() -> None:
     res = run_module(adapter_content, with_adapter(None, 120, length=10))
     assert res.table.height == 0
-    assert res.columns == ["Position", *NAMES]
+    assert res.table.columns == ["Position", *NAMES]
+    assert res.table.schema == adapter_content.schema(NAMES)
     assert res.status == "warn"  # FastQC 0.12.1 does this
 
 
@@ -80,7 +83,8 @@ def test_custom_adapters(tmp_path) -> None:
     p.write_text("MyAd\tCCCCGGGG\n")
     reads = [Read("x", "TT" + "CCCCGGGG" + "TT", phred(30, 12))] + with_adapter(None, 9, length=12)
     res = run_module(adapter_content, reads, cfg=Config(adapters_path=p))
-    assert res.columns == ["Position", "MyAd"]
+    assert res.table.columns == ["Position", "MyAd"]
+    assert res.table.schema == adapter_content.schema(["MyAd"])
     got = get_rows(res)
     assert len(got) == 12 - 8 + 1
     assert got[2] == ("3", pytest.approx(10.0))
@@ -95,7 +99,8 @@ def run_toy(tmp_path, reads: list[Read]) -> list[tuple]:
     p = tmp_path / "toy_adapters.txt"
     p.write_text(TOY_ADAPTERS)
     res = run_module(adapter_content, reads, cfg=Config(adapters_path=p, nogroup=True))
-    assert res.columns == ["Position", "A", "B", "C"]
+    assert res.table.columns == ["Position", "A", "B", "C"]
+    assert res.table.schema == adapter_content.schema(["A", "B", "C"])
     return get_rows(res)
 
 
@@ -126,3 +131,16 @@ def test_lowercase_reads_match(tmp_path) -> None:
     reads = [Read("lo", "aaaacccc" + "T" * 12, phred(30, 20)), Read("t", "T" * 20, phred(30, 20))]
     got = run_toy(tmp_path, reads)
     assert got == [(str(p), 50.0, 0.0, 0.0) for p in range(1, 14)]
+
+
+def test_schema_position_then_float_per_adapter() -> None:
+    assert adapter_content.schema(["B", "A"]) == pl.Schema(
+        {"Position": pl.String, "B": pl.Float64, "A": pl.Float64}
+    )
+    assert adapter_content.schema([]) == pl.Schema({"Position": pl.String})
+
+
+@pytest.mark.parametrize("names", [["A", "A"], ["Position"]])
+def test_schema_rejects_clashing_names(names) -> None:
+    with pytest.raises(pl.exceptions.DuplicateError):
+        adapter_content.schema(names)

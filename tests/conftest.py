@@ -43,6 +43,7 @@ def _load_fetch_module() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "fetch_nfcore_data", REPO_ROOT / "scripts" / "fetch_nfcore_data.py"
     )
+    assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

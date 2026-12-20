@@ -21,10 +21,9 @@ class ModuleResult:
         e.g. ``"Per base sequence quality"``.
     status : {"pass", "warn", "fail"}
         ``"pass"``, ``"warn"`` or ``"fail"``.
-    columns : list of str
-        Column header names, in FastQC order (written after ``#``).
     table : polars.DataFrame
-        The table rows; its columns are ``columns`` in the same order.
+        The table rows. Its column names are the FastQC header names, in FastQC order
+        (written after ``#``).
     extra : dict of {str: object}
         Extra ``#Key<TAB>value`` lines written before the column header,
         e.g. ``{"Total Deduplicated Percentage": 87.3}`` for the duplication module.
@@ -33,6 +32,5 @@ class ModuleResult:
 
     name: str
     status: Status
-    columns: list[str]
     table: pl.DataFrame
     extra: dict[str, object] = field(default_factory=dict)

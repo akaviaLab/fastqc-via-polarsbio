@@ -6,7 +6,7 @@ import pytest
 
 from fastqc_pb.modules import per_tile_quality
 from helpers.fastq import Read, phred
-from helpers.modules import get_rows, run_module, same
+from helpers.modules import get_rows, run_module, run_module_or_none, same
 
 
 def tile_reads(tile_q: dict[int, int], n: int = 40, length: int = 2) -> list[Read]:
@@ -18,18 +18,19 @@ def tile_reads(tile_q: dict[int, int], n: int = 40, length: int = 2) -> list[Rea
 
 
 def test_no_tiles_returns_none() -> None:
-    assert run_module(per_tile_quality, same("ACGT", 30, 10)) is None
+    assert run_module_or_none(per_tile_quality, same("ACGT", 30, 10)) is None
 
 
 def test_disabled_tiles_return_none() -> None:
     reads = tile_reads({1101: 30}, n=3) + [Read("no_tile", "AA", phred(30, 2))]
-    assert run_module(per_tile_quality, reads) is None
+    assert run_module_or_none(per_tile_quality, reads) is None
 
 
 def test_deviation_values_and_warn_at_exactly_10() -> None:
     res = run_module(per_tile_quality, tile_reads({1101: 30, 1102: 30, 1103: 15}))
     assert res.name == "Per tile sequence quality"
-    assert res.columns == ["Tile", "Base", "Mean"]
+    assert res.table.columns == ["Tile", "Base", "Mean"]
+    assert res.table.schema == per_tile_quality.SCHEMA
     # average of tile means = 25 -> deviations +5, +5, -10
     assert get_rows(res) == [
         (1101, "1", pytest.approx(5.0)),

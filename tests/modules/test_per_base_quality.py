@@ -26,7 +26,7 @@ def test_exact_values_101_reads() -> None:
     reads = [Read(f"r{i}", "ACG", phred([30, 20 if i < 51 else 40, 2])) for i in range(101)]
     res = run_module(per_base_quality, reads)
     assert res.name == "Per base sequence quality"
-    assert res.columns == [
+    assert res.table.columns == [
         "Base",
         "Mean",
         "Median",
@@ -35,6 +35,7 @@ def test_exact_values_101_reads() -> None:
         "10th Percentile",
         "90th Percentile",
     ]
+    assert res.table.schema == per_base_quality.SCHEMA
     approx_rows(
         get_rows(res),
         [

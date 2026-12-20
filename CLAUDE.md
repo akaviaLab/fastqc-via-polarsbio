@@ -6,6 +6,8 @@
 - Virtualenv `.venv` in the repo root (the conda env `fastqc-pb` is gone); run tools as
   `.venv/bin/{python,pytest,ruff}`.
 - Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
+- Type check: `.venv/bin/pyrefly check src tests` (config in `[tool.pyrefly]` in
+  `pyproject.toml`; it also honours `# pyright: ignore` comments).
 - Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off;
   ignores `tests/data` and `.venv`). Installed globally with npm (`/usr/local/bin`).
 - Pre-commit hook `.githooks/pre-commit` runs `ruff check --fix`, `ruff format` and

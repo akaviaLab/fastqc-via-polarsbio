@@ -19,7 +19,8 @@ def test_rows_exact() -> None:
     res = run_module(basic_stats, reads, filename="sample.fastq")
     assert res.name == "Basic Statistics"
     assert res.status == "pass"
-    assert res.columns == ["Measure", "Value"]
+    assert res.table.columns == ["Measure", "Value"]
+    assert res.table.schema == basic_stats.SCHEMA
     assert get_rows(res) == [
         ("Filename", "sample.fastq"),
         ("File type", "Conventional base calls"),

@@ -13,7 +13,8 @@ def test_exact_percentages() -> None:
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AGCT", "AGCT", "CGTA", "TGNA"])]
     res = run_module(per_base_content, reads)
     assert res.name == "Per base sequence content"
-    assert res.columns == ["Base", "G", "A", "T", "C"]
+    assert res.table.columns == ["Base", "G", "A", "T", "C"]
+    assert res.table.schema == per_base_content.SCHEMA
     assert get_rows(res) == [
         ("1", 0.0, 50.0, 25.0, 25.0),
         ("2", 100.0, 0.0, 0.0, 0.0),

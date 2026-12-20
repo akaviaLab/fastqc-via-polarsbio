@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import cast, get_args
+
 import polars as pl
 
-from fastqc_pb.types import ModuleResult
+from fastqc_pb.modules import overrepresented
+from fastqc_pb.types import ModuleResult, Status
 from helpers.fastqc_parser import ParsedModule, ParsedReport
 
 #: How many leading columns are labels (strings), per module; the rest are floats.
@@ -60,17 +63,16 @@ def results_from_report(
     """
     out = []
     empty_cols = {
-        "Overrepresented sequences": ["Sequence", "Count", "Percentage", "Possible Source"],
+        overrepresented.NAME: overrepresented.SCHEMA.names(),
         **(columns_for_empty or {}),
     }
     for m in report.modules.values():
         mod = m
         if not m.columns:
             mod = ParsedModule(m.name, m.status, m.extras, empty_cols.get(m.name, []), [])
-        extra = {k: (v if as_strings else float(v)) for k, v in m.extras.items()}
-        out.append(
-            ModuleResult(
-                mod.name, mod.status, list(mod.columns), _module_table(mod, as_strings), extra
-            )
-        )
+        if mod.status not in get_args(Status):
+            raise ValueError(f"{mod.name}: bad status {mod.status!r}")
+        status = cast(Status, mod.status)
+        extra: dict[str, object] = {k: (v if as_strings else float(v)) for k, v in m.extras.items()}
+        out.append(ModuleResult(mod.name, status, _module_table(mod, as_strings), extra))
     return out

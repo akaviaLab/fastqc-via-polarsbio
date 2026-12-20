@@ -33,7 +33,8 @@ X, Y = "ACGTTGCA" * 6 + "AC", "TTGGCCAA" * 6 + "TT"
 def test_exact_rows_and_fail() -> None:
     res = run_module(overrepresented, build({X: 20, Y: 5}, 1000))
     assert res.name == "Overrepresented sequences"
-    assert res.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
+    assert res.table.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
+    assert res.table.schema == overrepresented.SCHEMA
     assert get_rows(res) == [(X, 20, 2.0, "No Hit"), (Y, 5, 0.5, "No Hit")]
     assert res.status == "fail"
 
@@ -47,7 +48,8 @@ def test_warn_when_only_below_error() -> None:
 def test_pass_with_empty_table() -> None:
     res = run_module(overrepresented, build({}, 1000))  # each unique read is 0.1%: not > 0.1
     assert res.table.height == 0
-    assert res.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
+    assert res.table.columns == ["Sequence", "Count", "Percentage", "Possible Source"]
+    assert res.table.schema == overrepresented.SCHEMA
     assert res.status == "pass"
 
 

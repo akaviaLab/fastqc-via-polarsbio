@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import polars as pl
+
 from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
 from fastqc_pb.limits import Limits
 from fastqc_pb.types import ModuleResult
 
 NAME = "Per sequence GC content"
-COLUMNS = ["GC Content", "Count"]
+#: Column names (FastQC header order) and dtypes of the result table.
+SCHEMA = pl.Schema(
+    {
+        "GC Content": pl.Int64,
+        "Count": pl.Float64,
+    }
+)
 
 
 def gc_model(read_length: int) -> list[list[tuple[int, float]]]:
@@ -58,8 +66,8 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Returns
     -------
     result : ModuleResult
-        ``name=NAME``, ``columns=COLUMNS``. 101 rows: ``GC Content`` 0..100 (int),
-        ``Count`` float.
+        ``name=NAME``, table schema :data:`SCHEMA`. 101 rows, ``GC Content``
+        0..100.
 
         ``status``: fit a normal distribution to the histogram. Its mean is the mode bin,
         refined by FastQC's averaging around the mode; its sd comes from the histogram.

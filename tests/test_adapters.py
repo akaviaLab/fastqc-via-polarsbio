@@ -7,7 +7,7 @@ from polars.testing import assert_frame_equal
 
 from fastqc_pb.adapters import NAMED_SEQUENCES_SCHEMA, parse_named_sequences, read_named_sequences
 from fastqc_pb.config import DEFAULT_ADAPTERS_FILE, DEFAULT_CONTAMINANTS_FILE
-from helpers.fastqc_install import fastqc_config_dir, needs_fastqc
+from helpers.fastqc_install import needs_fastqc, require_fastqc_config_dir
 
 FASTQC_ADAPTER_NAMES = [
     "Illumina Universal Adapter",
@@ -29,13 +29,13 @@ def test_default_adapters() -> None:
 
 @needs_fastqc
 def test_default_adapters_equal_fastqc_list() -> None:
-    fastqc = parse_named_sequences((fastqc_config_dir() / "adapter_list.txt").read_text())  # pyright: ignore[reportOptionalOperand]
+    fastqc = parse_named_sequences((require_fastqc_config_dir() / "adapter_list.txt").read_text())
     assert_frame_equal(fastqc, read_named_sequences(DEFAULT_ADAPTERS_FILE))
 
 
 @needs_fastqc
 def test_parse_fastqc_contaminant_list() -> None:
-    contaminants = read_named_sequences(fastqc_config_dir() / "contaminant_list.txt")  # pyright: ignore[reportOptionalOperand]
+    contaminants = read_named_sequences(require_fastqc_config_dir() / "contaminant_list.txt")
     assert contaminants.height > 100
     assert all(name and seq == seq.upper() for name, seq in contaminants.iter_rows())
 

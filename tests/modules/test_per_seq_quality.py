@@ -19,7 +19,8 @@ def test_histogram_exact() -> None:
     ]
     res = run_module(per_seq_quality, reads)
     assert res.name == "Per sequence quality scores"
-    assert res.columns == ["Quality", "Count"]
+    assert res.table.columns == ["Quality", "Count"]
+    assert res.table.schema == per_seq_quality.SCHEMA
     assert get_rows(res) == [(20, 1.0)] + [(q, 0.0) for q in range(21, 30)] + [(30, 2.0)]
     assert res.table.schema["Quality"].is_integer()
     assert res.table.schema["Count"] == pl.Float64

@@ -69,7 +69,8 @@ def test_corrected_count() -> None:
 def test_duplicates_fixture_exact() -> None:
     res = run_module(duplication, duplicates())  # 50x1, 20x2, 10x5, 2x20; 180 reads, 82 distinct
     assert res.name == "Sequence Duplication Levels"
-    assert res.columns == ["Duplication Level", "Percentage of total"]
+    assert res.table.columns == ["Duplication Level", "Percentage of total"]
+    assert res.table.schema == duplication.SCHEMA
     want = {"1": 50 / 180 * 100, "2": 40 / 180 * 100, "5": 50 / 180 * 100, ">10": 40 / 180 * 100}
     got = get_rows(res)
     assert [r[0] for r in got] == LABELS

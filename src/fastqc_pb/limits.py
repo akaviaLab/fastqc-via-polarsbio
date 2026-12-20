@@ -89,24 +89,3 @@ def load_limits(file_limit_path: str | Path | None = None) -> Limits:
                 raise ValueError(msg) from None
             limits[key][level] = bool(value) if level == "ignore" else value
     return limits
-
-
-def is_ignored(limits: Limits, module_key: str) -> bool:
-    """Whether a module is disabled.
-
-    Parameters
-    ----------
-    limits : Limits
-        Limits from :func:`load_limits`.
-    module_key : str
-        Limits key, e.g. ``"adapter"`` or ``"kmer"``.
-
-    This function really looks unnecessary
-
-    Returns
-    -------
-    ignored : bool
-        ``True`` if ``limits[module_key]["ignore"]`` is True; ``False`` if it is
-        False or missing.
-    """
-    return limits[module_key].get("ignore", False)  # pyright: ignore[reportReturnType]

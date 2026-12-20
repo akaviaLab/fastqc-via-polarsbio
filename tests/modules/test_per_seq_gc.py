@@ -61,7 +61,8 @@ def test_gc_model_shape(length) -> None:
 def test_compute_counts_match_fastqc_10bp_g3() -> None:
     res = run_module(per_seq_gc, gc_reads(10, 3, 200) + [Read("empty", "", "")])
     assert res.name == "Per sequence GC content"
-    assert res.columns == ["GC Content", "Count"]
+    assert res.table.columns == ["GC Content", "Count"]
+    assert res.table.schema == per_seq_gc.SCHEMA
     got = get_rows(res)
     assert [r[0] for r in got] == list(range(101))
     want = {25: 100.0, 35: 100.0} | {p: 200.0 for p in range(26, 35)}

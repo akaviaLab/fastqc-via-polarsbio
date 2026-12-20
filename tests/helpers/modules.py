@@ -12,7 +12,7 @@ from helpers.fastq import Read, phred
 from helpers.reference import default_limits, parse_named, reference_tables
 
 
-def run_module(
+def run_module_or_none(
     module: ModuleType,
     reads: list[Read],
     *,
@@ -20,7 +20,10 @@ def run_module(
     limits: Limits | None = None,
     filename: str = "test.fastq",
 ) -> ModuleResult | None:
-    """``module.compute`` on reference tables built from ``reads``.
+    """``module.compute`` on reference tables built from ``reads``; may return ``None``.
+
+    Use this only for modules that can be omitted (Per tile sequence quality); otherwise
+    use :func:`run_module`.
 
     Parameters
     ----------
@@ -47,6 +50,26 @@ def run_module(
     adapters = parse_named(Path(str(cfg.adapters_path)))
     tables = reference_tables(reads, cfg, adapters, filename)
     return module.compute(tables, cfg, limits)
+
+
+def run_module(
+    module: ModuleType,
+    reads: list[Read],
+    *,
+    cfg: Config | None = None,
+    limits: Limits | None = None,
+    filename: str = "test.fastq",
+) -> ModuleResult:
+    """Like :func:`run_module_or_none`, but fail the test if ``compute`` returns ``None``.
+
+    Returns
+    -------
+    result : ModuleResult
+        What ``compute`` returned.
+    """
+    result = run_module_or_none(module, reads, cfg=cfg, limits=limits, filename=filename)
+    assert result is not None, f"{module.__name__}.compute returned None"
+    return result
 
 
 def get_rows(result: ModuleResult) -> list[tuple]:

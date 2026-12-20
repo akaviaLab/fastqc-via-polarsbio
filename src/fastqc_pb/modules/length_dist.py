@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import polars as pl
+
 from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
 from fastqc_pb.limits import Limits
 from fastqc_pb.types import ModuleResult
 
 NAME = "Sequence Length Distribution"
-COLUMNS = ["Length", "Count"]
+#: Column names (FastQC header order) and dtypes of the result table.
+SCHEMA = pl.Schema(
+    {
+        "Length": pl.String,
+        "Count": pl.Float64,
+    }
+)
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
@@ -17,7 +25,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Returns
     -------
     result : ModuleResult
-        ``name=NAME``, ``columns=COLUMNS``. ``Length`` is a string and ``Count`` a float.
+        ``name=NAME``, table schema :data:`SCHEMA`.
         When every read has the same length: a single row, e.g. ``"150"`` -> ``3.0``.
         Otherwise, with ``lo``/``hi`` the min/max length:
 

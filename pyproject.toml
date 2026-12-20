@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "pytest-xdist", "ruff", "pysam"]
+dev = ["pytest", "pytest-cov", "pytest-xdist", "ruff", "pyrefly", "pysam"]
 
 [project.scripts]
 fastqc-pb = "fastqc_pb.cli:main"
@@ -42,6 +42,8 @@ markers = [
 # Mirror pytest's `pythonpath = ["tests"]` so `import helpers...` resolves in the IDE.
 search-path = ["src", "tests"]
 python-interpreter-path = ".venv/bin/python"
+# Also honour `# pyright: ignore` comments (e.g. polars-bio's runtime `.seq` namespace).
+enabled-ignores = ["pyrefly", "pyright", "type"]
 
 [tool.ruff]
 line-length = 100

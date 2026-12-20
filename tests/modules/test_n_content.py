@@ -13,7 +13,8 @@ def test_exact_values() -> None:
     reads = [Read(f"r{i}", s, phred(30, 3)) for i, s in enumerate(["NAC", "AAC", "ACN", "GCN"])]
     res = run_module(n_content, reads)
     assert res.name == "Per base N content"
-    assert res.columns == ["Base", "N-Count"]
+    assert res.table.columns == ["Base", "N-Count"]
+    assert res.table.schema == n_content.SCHEMA
     assert get_rows(res) == [("1", 25.0), ("2", 0.0), ("3", 50.0)]
     assert res.status == "fail"
 

@@ -38,7 +38,7 @@ def both(request, synthetic_dir) -> tuple[dict[str, ModuleResult], FastQCResult]
 
 
 def by_label(result, col) -> dict[str, object]:
-    return {row[0]: row[result.columns.index(col)] for row in result.table.rows()}
+    return {row[0]: row[result.table.columns.index(col)] for row in result.table.rows()}
 
 
 def test_basic_counts(both) -> None:

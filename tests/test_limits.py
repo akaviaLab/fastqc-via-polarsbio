@@ -7,10 +7,9 @@ import pytest
 from fastqc_pb.limits import (
     DEFAULT_LIMITS,
     DEFAULT_LIMITS_FILE,
-    is_ignored,
     load_limits,
 )
-from helpers.fastqc_install import fastqc_config_dir, needs_fastqc
+from helpers.fastqc_install import needs_fastqc, require_fastqc_config_dir
 
 
 def test_bundled_limits_file_equals_defaults() -> None:
@@ -19,7 +18,7 @@ def test_bundled_limits_file_equals_defaults() -> None:
 
 @needs_fastqc
 def test_defaults_equal_fastqc_limits() -> None:
-    assert load_limits(fastqc_config_dir() / "limits.txt") == DEFAULT_LIMITS
+    assert load_limits(require_fastqc_config_dir() / "limits.txt") == DEFAULT_LIMITS
 
 
 def test_load_limits_formats(tmp_path) -> None:
@@ -79,12 +78,3 @@ def test_load_limits_override_merges(tmp_path) -> None:
 def test_load_limits_missing_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         load_limits(tmp_path / "nope.txt")
-
-
-def test_is_ignored() -> None:
-    lim = load_limits()
-    assert is_ignored(lim, "kmer") is True
-    assert is_ignored(lim, "adapter") is False
-    assert is_ignored(lim, "quality_base_lower") is False  # no "ignore" entry
-    with pytest.raises(KeyError):
-        assert is_ignored(lim, "not_a_module")

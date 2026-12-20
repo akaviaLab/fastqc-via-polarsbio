@@ -10,7 +10,15 @@ from fastqc_pb.limits import Limits
 from fastqc_pb.types import ModuleResult
 
 NAME = "Overrepresented sequences"
-COLUMNS = ["Sequence", "Count", "Percentage", "Possible Source"]
+#: Column names (FastQC header order) and dtypes of the result table.
+SCHEMA = pl.Schema(
+    {
+        "Sequence": pl.String,
+        "Count": pl.Int64,
+        "Percentage": pl.Float64,
+        "Possible Source": pl.String,
+    }
+)
 
 
 def find_contaminant(seq: str, contaminants: pl.DataFrame) -> str:
@@ -48,9 +56,8 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Returns
     -------
     result : ModuleResult
-        ``name=NAME``, ``columns=COLUMNS``. Rows sorted by count descending (ties:
-        sequence ascending). ``Count`` is an int, ``Percentage`` a float, and
-        ``Possible Source`` comes from :func:`find_contaminant` with
+        ``name=NAME``, table schema :data:`SCHEMA`. Rows sorted by count descending (ties:
+        sequence ascending). ``Possible Source`` comes from :func:`find_contaminant` with
         ``read_named_sequences(cfg.contaminants_path)``. The
         table may be empty; the module is still reported.
 

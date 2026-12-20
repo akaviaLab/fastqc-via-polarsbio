@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import polars as pl
+
 from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
 from fastqc_pb.limits import Limits
 from fastqc_pb.types import ModuleResult
 
 NAME = "Sequence Duplication Levels"
-COLUMNS = ["Duplication Level", "Percentage of total"]
+#: Column names (FastQC header order) and dtypes of the result table.
+SCHEMA = pl.Schema(
+    {
+        "Duplication Level": pl.String,
+        "Percentage of total": pl.Float64,
+    }
+)
 LEVEL_LABELS = [
     "1",
     "2",
@@ -97,8 +105,8 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     Returns
     -------
     result : ModuleResult
-        ``name=NAME``, ``columns=COLUMNS``. 16 rows, one per :data:`LEVEL_LABELS`
-        entry (all slots, including zeros); ``Percentage of total`` is a float.
+        ``name=NAME``, table schema :data:`SCHEMA`. 16 rows, one per :data:`LEVEL_LABELS`
+        entry (all slots, including zeros).
         ``extra["Total Deduplicated Percentage"] = dedup_total / raw_total * 100``.
 
         ``status`` uses that deduplicated percentage: ``"fail"`` if it is

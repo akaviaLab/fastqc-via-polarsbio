@@ -1,6 +1,8 @@
 """QC modules.
 
-Every module file defines ``NAME`` (the FastQC module name), usually ``COLUMNS``, and::
+Every module file defines ``NAME`` (the FastQC module name), ``SCHEMA`` (the result table's
+:class:`polars.Schema`; Adapter Content, whose columns depend on the adapter list, has
+``schema(adapter_names)`` instead), and::
 
     compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None
 
@@ -15,7 +17,7 @@ cfg : Config
 limits : Limits
     Thresholds from ``limits.load_limits``; each module reads its own keys.
 
-Each module's ``Returns`` section describes its ``result`` (table rows and dtypes) and
+Each module's ``Returns`` section describes its ``result`` (the table rows) and
 how its ``status`` is decided. ``None`` means the module is not applicable and is
 left out of the report (only Per tile sequence quality does this).
 """
@@ -81,4 +83,7 @@ def run_all(tables: Tables, cfg: Config, limits: Limits) -> list[ModuleResult]:
     results : list of ModuleResult
         The reported modules' results, in FastQC order.
     """
+    # Skip check, inside the loop over MODULE_ORDER (``ignore`` is truthy when set):
+    #     if limit_key is not None and limits[limit_key]["ignore"]:
+    #         continue
     raise NotImplementedError

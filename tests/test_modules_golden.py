@@ -24,7 +24,7 @@ CASES = [
 def to_parsed(result) -> ParsedModule:
     """A ModuleResult as the parser would see it after rendering (empty table: no header)."""
     rows = [[str(c) for c in row] for row in result.table.rows()]
-    columns = list(result.columns) if rows else []
+    columns = list(result.table.columns) if rows else []
     return ParsedModule(
         result.name, result.status, {k: str(v) for k, v in result.extra.items()}, columns, rows
     )

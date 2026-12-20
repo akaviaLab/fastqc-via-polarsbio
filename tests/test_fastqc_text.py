@@ -7,6 +7,7 @@ import math
 import polars as pl
 import pytest
 
+from fastqc_pb.modules import overrepresented
 from fastqc_pb.report.fastqc_text import (
     FASTQC_COMPAT_VERSION,
     format_value,
@@ -48,7 +49,6 @@ def basic() -> ModuleResult:
     return ModuleResult(
         "Basic Statistics",
         "pass",
-        ["Measure", "Value"],
         pl.DataFrame({"Measure": ["Filename", "Total Sequences"], "Value": ["x.fq", "3"]}),
     )
 
@@ -57,21 +57,13 @@ def dup() -> ModuleResult:
     return ModuleResult(
         "Sequence Duplication Levels",
         "fail",
-        ["Duplication Level", "Percentage of total"],
         pl.DataFrame({"Duplication Level": ["1", "2"], "Percentage of total": [0.0, 100.0]}),
         extra={"Total Deduplicated Percentage": 33.33333333333333},
     )
 
 
 def empty_overrep() -> ModuleResult:
-    cols = ["Sequence", "Count", "Percentage", "Possible Source"]
-    schema = {
-        "Sequence": pl.String,
-        "Count": pl.Int64,
-        "Percentage": pl.Float64,
-        "Possible Source": pl.String,
-    }
-    return ModuleResult("Overrepresented sequences", "pass", cols, pl.DataFrame(schema=schema))
+    return ModuleResult(overrepresented.NAME, "pass", pl.DataFrame(schema=overrepresented.SCHEMA))
 
 
 EXPECTED = (
@@ -105,7 +97,6 @@ def test_render_nan_and_ints() -> None:
     m = ModuleResult(
         "Per sequence quality scores",
         "pass",
-        ["Quality", "Count"],
         pl.DataFrame({"Quality": [2, 3], "Count": [1.0, math.nan]}),
     )
     assert "\n2\t1.0\n3\tNaN\n" in render_fastqc_data([m])

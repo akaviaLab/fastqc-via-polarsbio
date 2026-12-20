@@ -17,7 +17,8 @@ def reads_of_lengths(lengths) -> list[Read]:
 def test_single_length() -> None:
     res = run_module(length_dist, reads_of_lengths([50, 50, 50]))
     assert res.name == "Sequence Length Distribution"
-    assert res.columns == ["Length", "Count"]
+    assert res.table.columns == ["Length", "Count"]
+    assert res.table.schema == length_dist.SCHEMA
     assert get_rows(res) == [("50", 3.0)]
     assert res.table.schema == pl.Schema({"Length": pl.String, "Count": pl.Float64})
     assert res.status == "pass"
