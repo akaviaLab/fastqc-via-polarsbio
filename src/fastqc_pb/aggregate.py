@@ -120,8 +120,8 @@ class Tables:
             versions used "longer than 75bp").
         Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
         tracked; occurrences of tracked values keep being counted after the limit.
-        first_idx - a 0-based global index of the sequence's first read, and the table is
-        sorted by it
+        ``first_idx`` is the 0-based global index (``read_offset`` + 0-based index within
+        the chunk) of the first read with that ``seq``; rows are sorted by it.
     read_count_at_dup_limit : int
         Global 1-based index (``read_offset`` + 1-based index within this chunk) of the
         read that added the ``cfg.dup_unique_limit``-th distinct ``seq``; if the limit was
@@ -457,12 +457,20 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
     input is, or if both have a split position and they differ.
 
     ``dup_counts`` and ``read_count_at_dup_limit`` depend on read order. They assume ``b`` was
-    computed with ``read_offset`` = ``a``'s read offset + ``a.total_reads``.
-    ``read_count_at_dup_limit`` is ``a``'s if ``a`` reached the limit (``a.dup_counts`` has
-    ``cfg.dup_unique_limit`` rows), else ``b``'s. The merge is exact only while the combined
-    number of distinct ``seq`` values is at most ``cfg.dup_unique_limit``. Beyond that, it
-    approximates: keys of ``b`` not already in ``a`` are added until the limit is reached,
-    and ``read_count_at_dup_limit`` may be later than FastQC's.
+    computed with ``read_offset`` = ``a``'s read offset + ``a.total_reads``, so that
+    ``first_idx`` is a global index in both. ``dup_counts`` is grouped by ``seq`` (``count``
+    summed, ``first_idx`` the min), sorted by ``first_idx`` and cut to the first
+    ``cfg.dup_unique_limit`` rows. This keeps every key ``a`` tracked, then adds ``b``'s new
+    keys in file order. ``read_count_at_dup_limit`` is ``first_idx + 1`` of the last merged
+    row if the merged table has ``cfg.dup_unique_limit`` rows, else ``b``'s (which is then
+    ``b``'s read offset + ``b.total_reads``).
+
+    The tracked keys, their order and ``read_count_at_dup_limit`` are exact: ``b`` tracks
+    its first ``cfg.dup_unique_limit`` distinct keys, which always include the new keys the
+    merged table needs. The counts are exact only while the combined number of distinct
+    ``seq`` values is at most ``cfg.dup_unique_limit``. Beyond that, a key tracked by ``a``
+    but first seen in ``b`` after ``b`` reached its own limit is missing from
+    ``b.dup_counts``, so its occurrences in ``b`` are not counted.
 
     Parameters
     ----------
@@ -472,7 +480,7 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
         Tables of the later chunk.
     cfg : Config
         The config both chunks were computed with. Only ``cfg.dup_unique_limit`` is used:
-        it tells whether ``a`` reached the limit and caps the merged ``dup_counts``.
+        it caps the merged ``dup_counts`` and tells whether the merge reached the limit.
 
     Returns
     -------
@@ -481,34 +489,39 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
     """
 
     def _merge_two_dataframes(
-        # pyrefly: ignore[bad-function-definition]
         a_df: pl.DataFrame,
         b_df: pl.DataFrame,
-        non_grouping_columns: set[str] = None,
+        non_grouping_columns: list[str] | None = None,
     ) -> pl.DataFrame:
-        """Group two dataframes by all columns except one, and sum the values in that column.
+        """Stack two count tables and sum the value columns per key.
 
-        This function will group two dataframes with identical columns, by all columns except the
-        non-grouping one (default "count").
+        The key columns are all columns not in ``non_grouping_columns``. Key and value
+        columns keep ``a_df``'s column order, and the result is sorted by the keys.
 
         Parameters
         ----------
-        a_df: pl.DataFrame
-        b_df: pl.DataFrame
-        non_grouping_column: str
-            Which column should be summed and not grouped on. Default: "count"
+        a_df : polars.DataFrame
+            First table.
+        b_df : polars.DataFrame
+            Second table, with the same columns, in the same order and with the same dtypes
+            as ``a_df``.
+        non_grouping_columns : list of str, optional
+            The value columns to sum; ``None`` means ``["count"]``.
 
         Returns
         -------
-        merged_df: pl.DataFrame
-            A merged DataFrame, as described above.
+        merged_df : polars.DataFrame
+            One row per distinct key, with the value columns summed.
 
         Raises
         ------
-        pl.exceptions.ShapeError if the columns don't match
+        polars.exceptions.ShapeError
+            If the two tables have different column names or numbers of columns.
+        polars.exceptions.SchemaError
+            If their column dtypes differ.
         """
         if non_grouping_columns is None:
-            non_grouping_columns = {"count"}
+            non_grouping_columns = ["count"]
         columns_to_group_by = [c for c in a_df.columns if c not in non_grouping_columns]
         columns_to_sum = [c for c in a_df.columns if c in non_grouping_columns]
         merged_df = (
@@ -519,11 +532,10 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
         )
         return merged_df
 
-    param_list_to_unpack: list = []
-    for _attr in ["read_hist", "pos_qual", "pos_base"]:
-        param_list_to_unpack.append(
-            _merge_two_dataframes(a.__getattribute__(_attr), b.__getattribute__(_attr))
-        )
+    read_hist, pos_qual, pos_base, adapter_pos = (
+        _merge_two_dataframes(getattr(a, name), getattr(b, name))
+        for name in ("read_hist", "pos_qual", "pos_base", "adapter_pos")
+    )
 
     tiles_disabled = (
         a.tiles_disabled
@@ -534,17 +546,14 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
             and a.tile_split_position != b.tile_split_position
         )
     )
-    if tiles_disabled:
-        param_list_to_unpack.append(pl.DataFrame(schema=TILE_POS_QUAL_SCHEMA))
-    else:
-        param_list_to_unpack.append(
-            _merge_two_dataframes(a.tile_pos_qual, b.tile_pos_qual, {"count", "sum_qchar"})
-        )
-
+    tile_pos_qual = (
+        pl.DataFrame(schema=TILE_POS_QUAL_SCHEMA)
+        if tiles_disabled
+        else _merge_two_dataframes(a.tile_pos_qual, b.tile_pos_qual, ["sum_qchar", "count"])
+    )
     tile_split_position = (
         a.tile_split_position if a.tile_split_position is not None else b.tile_split_position
     )
-    param_list_to_unpack.append(_merge_two_dataframes(a.adapter_pos, b.adapter_pos))
 
     dup_counts = (
         pl.concat([a.dup_counts, b.dup_counts])
@@ -553,7 +562,6 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
         .sort("first_idx")
         .head(cfg.dup_unique_limit)
     )
-    param_list_to_unpack.append(dup_counts)
 
     if dup_counts.height == cfg.dup_unique_limit:
         read_count_at_dup_limit = dup_counts["first_idx"][-1] + 1
@@ -566,14 +574,18 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
         min_qchar = a.min_qchar
     else:
         min_qchar = min(a.min_qchar, b.min_qchar)
-    param_list_to_unpack.extend(
-        [
-            tile_split_position,
-            tiles_disabled,
-            read_count_at_dup_limit,
-            a.total_reads + b.total_reads,
-            min_qchar,
-            a.filename,
-        ]
+
+    return Tables(
+        read_hist=read_hist,
+        pos_qual=pos_qual,
+        pos_base=pos_base,
+        tile_pos_qual=tile_pos_qual,
+        adapter_pos=adapter_pos,
+        dup_counts=dup_counts,
+        tile_split_position=tile_split_position,
+        tiles_disabled=tiles_disabled,
+        read_count_at_dup_limit=read_count_at_dup_limit,
+        total_reads=a.total_reads + b.total_reads,
+        min_qchar=min_qchar,
+        filename=a.filename,
     )
-    return Tables(*param_list_to_unpack)
