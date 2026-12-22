@@ -58,6 +58,35 @@ def test_gc_integer_floor() -> None:
 
 
 @pytest.mark.parametrize(
+    "reads",
+    [
+        [Read("a", "NNNN", phred(30, 4))],  # no A/C/G/T at all
+        [Read("e", "", "")],  # only zero-length reads
+    ],
+    ids=["all_n", "zero_length"],
+)
+def test_gc_zero_without_acgt(reads) -> None:
+    # FastQC 0.12.1 reports %GC 0 (checked with fastqc) instead of dividing by zero.
+    assert get_value(run_module(basic_stats, reads), "%GC") == "0"
+
+
+def test_total_bases_counts_non_acgtn() -> None:
+    # FastQC sums read lengths: "ACRY.G" is 6 bp (checked with fastqc), though pos_base
+    # only holds A, C and G for it.
+    reads = [Read("a", "ACRY.G", phred(30, 6))]
+    assert get_value(run_module(basic_stats, reads), "Total Bases") == "6 bp"
+
+
+def test_empty_file() -> None:
+    # Checked with fastqc 0.12.1 on an empty .fastq.
+    rows = dict(get_rows(run_module(basic_stats, [])))
+    assert rows["Total Sequences"] == "0"
+    assert rows["Total Bases"] == "0 bp"
+    assert rows["Sequence length"] == "0"
+    assert rows["%GC"] == "0"
+
+
+@pytest.mark.parametrize(
     ("n", "text"),
     [
         (0, "0 bp"),
