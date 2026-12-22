@@ -71,21 +71,20 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         %GC                                     ``(G+C) * 100 // (A+C+G+T)`` (int; N excluded)
         ======================================  ===========================================
     """
-    total_bases = tables.pos_base.select("count").sum().item()
-    gc_bases = (
-        tables.pos_base.filter(pl.col("base").str.contains_any(["G", "C"]))
-        .select(pl.col("count"))
-        .sum()
-        .item()
-    )
-    acgt_bases = (
-        tables.pos_base.filter(pl.col("base").str.contains_any(["A", "C", "G", "T"]))
-        .select(pl.col("count"))
-        .sum()
-        .item()
-    )
-    read_min = tables.read_hist.select(pl.col("length")).min().item()
-    read_max = tables.read_hist.select(pl.col("length")).max().item()
+    total_bases = tables.read_hist.select(
+        (pl.col("length").cast(pl.UInt64) * pl.col("count")).sum()
+    ).item()
+
+    base_counts = tables.pos_base.select(
+        gc=pl.col("count").filter(pl.col("base").is_in(["G", "C"])).sum(),
+        acgt=pl.col("count").filter(pl.col("base").is_in(["A", "C", "G", "T"])).sum(),
+    ).row(0, named=True)  # row named=True gets the first row as a dict with keys as column names
+    gc_bases, acgt_bases = base_counts["gc"], base_counts["acgt"]
+    gc = (gc_bases * 100) // acgt_bases if acgt_bases else 0
+
+    read_min, read_max = tables.read_hist.select(
+        min=pl.col("length").min().fill_null(0), max=pl.col("length").max().fill_null(0)
+    ).row(0)
     length_str_seq = f"{read_min}-{read_max}"
     if read_min == read_max:
         length_str_seq = f"{read_max}"
@@ -97,11 +96,11 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
                 ["Filename", tables.filename],
                 ["File type", "Conventional base calls"],
                 ["Encoding", tables.encoding.name],
-                ["Total Sequences", tables.total_reads],
+                ["Total Sequences", str(tables.total_reads)],
                 ["Total Bases", format_total_bases(total_bases)],
-                ["Sequences flagged as poor quality", 0],
+                ["Sequences flagged as poor quality", "0"],
                 ["Sequence length", length_str_seq],
-                ["%GC", int(gc_bases * 100 / acgt_bases)],
+                ["%GC", str(gc)],
             ],
             schema=SCHEMA,
             orient="row",

@@ -512,8 +512,10 @@ def test_encoding_property() -> None:
     assert t.encoding == Encoding("Sanger / Illumina 1.9", 33)
     t64 = reference_tables([Read("a", "AC", "hB")])
     assert t64.encoding == Encoding("Illumina 1.5", 64)
+    # No qualities: FastQC 0.12.1 reports Illumina 1.5 (checked with fastqc).
     empty = reference_tables([Read("a", "", "")])
-    assert empty.encoding.offset == 33
+    assert empty.encoding == Encoding("Illumina 1.5", 64)
+    assert reference_tables([]).encoding == Encoding("Illumina 1.5", 64)
 
 
 def test_max_length_property() -> None:

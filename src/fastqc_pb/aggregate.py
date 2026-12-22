@@ -157,13 +157,16 @@ class Tables:
         Returns
         -------
         encoding : Encoding
-            ``detect_encoding(min_qchar)``, or Sanger (offset 33) when ``min_qchar``
-            is ``None`` (no qualities).
+            ``detect_encoding(min_qchar)``, or ``Encoding("Illumina 1.5", 64)`` when
+            ``min_qchar`` is ``None`` (no qualities: an empty file, or only zero-length
+            reads). That fallback is chosen to match FastQC 0.12.1, which reports
+            Illumina 1.5 for such files (checked by running ``fastqc`` on them). No
+            module uses the offset when there are no qualities, so only the Basic
+            Statistics Encoding text depends on it.
         """
         if self.min_qchar is not None:
             return detect_encoding(self.min_qchar)
-        else:
-            return Encoding("Sanger / Illumina 1.9", 33)
+        return Encoding("Illumina 1.5", 64)
 
     @property
     def max_length(self) -> int:
