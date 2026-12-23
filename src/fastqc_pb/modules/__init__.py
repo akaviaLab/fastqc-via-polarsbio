@@ -67,7 +67,9 @@ MODULE_ORDER: list[tuple[str, ComputeFn, str | None]] = [
 def run_all(tables: Tables, cfg: Config, limits: Limits) -> list[ModuleResult]:
     """Run every module in :data:`MODULE_ORDER`.
 
-    Skip modules that are ignored in ``limits`` or whose ``compute`` returns ``None``.
+    Skip modules whose ``compute`` returns ``None``, and modules that are ignored: those
+    with a limits key whose ``"ignore"`` level is truthy. Modules with no limits key
+    (``None``) are never ignored.
 
     Parameters
     ----------
@@ -83,7 +85,4 @@ def run_all(tables: Tables, cfg: Config, limits: Limits) -> list[ModuleResult]:
     results : list of ModuleResult
         The reported modules' results, in FastQC order.
     """
-    # Skip check, inside the loop over MODULE_ORDER (``ignore`` is truthy when set):
-    #     if limit_key is not None and limits[limit_key]["ignore"]:
-    #         continue
     raise NotImplementedError

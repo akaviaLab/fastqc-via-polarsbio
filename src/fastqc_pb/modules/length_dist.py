@@ -29,13 +29,13 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         When every read has the same length: a single row, e.g. ``"150"`` -> ``3.0``.
         Otherwise, with ``lo``/``hi`` the min/max length:
 
-        * ``interval`` = the first of 1, 2, 5, 10, 20, 50, 100, ... with
-          ``(hi - lo) // interval < 50``;
-        * bins start at ``start = (lo // interval) * interval`` and step by ``interval``
-          while ``start <= hi``; empty bins are included;
-        * label: ``"s"`` when ``interval == 1``, else
-          ``f"{s}-{min(s + interval - 1, hi + 1)}"`` (yes, ``hi + 1``: FastQC's last
-          label overshoots by one).
+        * the bin width is the smallest of 1, 2, 5, 10, 20, 50, 100, ... that splits
+          ``hi - lo`` into fewer than 50 whole widths;
+        * bins are aligned to multiples of the width, from the bin containing ``lo`` to
+          the bin containing ``hi``; empty bins in between are included;
+        * a bin is labelled by its single length when the width is 1, else
+          ``"<first>-<last>"``. The last bin's ``<last>`` is capped at ``hi + 1``
+          (yes, ``hi + 1``: FastQC's last label overshoots by one).
 
         Checked against FastQC 0.12.1: lengths 0..10 -> ``"0"``..``"10"``; 20..60 ->
         ``"20"``..``"60"``; 50..150 -> ``"50-54"``..``"145-149"``, ``"150-151"``;

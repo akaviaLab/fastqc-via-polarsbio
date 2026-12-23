@@ -27,3 +27,4 @@ multiqc_data/
 !.vscode/settings.json
 !.vscode/extensions.json
 .idea/
+.venv

@@ -29,7 +29,9 @@ def main(argv: list[str] | None = None) -> int:
 
     A file that fails (missing, unreadable, bad format) gets an error naming it on
     stderr; the other files are still processed. An explicit ``-o`` directory that
-    does not exist is an error (as in FastQC).
+    does not exist is an error (as in FastQC). Without ``--adapters`` /
+    ``--contaminants``, the bundled lists are used (:class:`~fastqc_pb.config.Config`'s
+    defaults, not ``None``).
 
     Parameters
     ----------
@@ -42,9 +44,6 @@ def main(argv: list[str] | None = None) -> int:
         0 if every file was processed; 1 if any file failed or ``-o`` does not
         exist; 2 for a usage error (argparse's default, raised as ``SystemExit(2)``).
     """
-    # When building Config: if --adapters / --contaminants is not given, leave
-    # adapters_path / contaminants_path out instead of passing None, so Config's
-    # defaults (the bundled DEFAULT_ADAPTERS_FILE / DEFAULT_CONTAMINANTS_FILE) apply.
     raise NotImplementedError
 
 

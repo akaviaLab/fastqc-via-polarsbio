@@ -40,21 +40,26 @@ LEVEL_LABELS = [
 def corrected_count(
     count_at_limit: int, total_count: int, dup_level: int, n_observed: int
 ) -> float:
-    """FastQC's ``DuplicationLevel.getCorrectedCount``.
+    """Estimate how many distinct sequences have ``d`` copies, including untracked ones.
 
-    Corrects for sequences we never tracked because they first appeared after the
-    unique limit was reached::
+    FastQC's ``DuplicationLevel.getCorrectedCount``. Only sequences that first appear
+    within the first ``M = count_at_limit`` reads are tracked, so a sequence with ``d``
+    copies among all ``N = total_count`` reads is missed when none of its copies fall
+    in those first ``M``. Treating read order as random, that happens with probability
 
-        if count_at_limit == total_count: return n_observed
-        if total_count - n_observed < count_at_limit: return n_observed
-        p_not = 1.0
-        limit_of_caring = 1 - n_observed / (n_observed + 0.01)
-        for i in range(count_at_limit):
-            p_not *= ((total_count - i) - dup_level) / (total_count - i)
-            if p_not < limit_of_caring:
-                p_not = 0.0
-                break
-        return n_observed / (1 - p_not)
+        ``p_miss = C(N - d, M) / C(N, M)``,
+
+    i.e. the product over ``i = 0 .. M-1`` of ``(N - i - d) / (N - i)``. Each tracked
+    sequence then stands for ``1 / (1 - p_miss)`` real ones, so the estimate is
+    ``n_observed / (1 - p_miss)``.
+
+    Special cases, as in FastQC:
+
+    * No correction (return ``n_observed``) when the limit was never reached
+      (``M == N``), or when ``N - n_observed < M``.
+    * Stop early: build ``p_miss`` factor by factor, and once it drops below
+      ``1 - n_observed / (n_observed + 0.01)``, treat it as 0. Past that point the
+      correction would add less than 0.01 sequences, so it is not worth computing.
 
     Parameters
     ----------
@@ -73,7 +78,18 @@ def corrected_count(
         Estimated true number of distinct sequences with ``d`` copies
         (``>= n_observed``).
     """
-    raise NotImplementedError
+    if count_at_limit == total_count:
+        return n_observed
+    if total_count - n_observed < count_at_limit:
+        return n_observed
+    p_not = 1.0
+    limit_of_caring = 1 - n_observed / (n_observed + 0.01)
+    for i in range(count_at_limit):
+        p_not *= ((total_count - i) - dup_level) / (total_count - i)
+        if p_not < limit_of_caring:
+            p_not = 0.0
+            break
+    return n_observed / (1 - p_not)
 
 
 def level_slot(dup_level: int) -> int:
@@ -96,18 +112,21 @@ def level_slot(dup_level: int) -> int:
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     """Compute the Sequence Duplication Levels module from ``tables.dup_counts``.
 
-    1. ``collated[d]`` = how many distinct seqs occur exactly ``d`` times.
-    2. For each ``d``:
-       ``c = corrected_count(read_count_at_dup_limit, total_reads, d, collated[d])``.
-       ``dedup_total += c``, ``raw_total += c * d``, and ``total_pct[level_slot(d)] += c * d``.
-    3. ``Percentage of total`` = ``total_pct / raw_total * 100``.
+    For each duplication level ``d`` seen among the tracked sequences, estimate the true
+    number of distinct sequences with ``d`` copies with :func:`corrected_count` (from
+    ``read_count_at_dup_limit``, ``total_reads`` and the observed number). Those
+    sequences account for that estimate times ``d`` reads. Everything below uses these
+    estimates, not the raw counts.
 
     Returns
     -------
     result : ModuleResult
         ``name=NAME``, table schema :data:`SCHEMA`. 16 rows, one per :data:`LEVEL_LABELS`
-        entry (all slots, including zeros).
-        ``extra["Total Deduplicated Percentage"] = dedup_total / raw_total * 100``.
+        entry (all slots, including zeros). ``Percentage of total`` is the share of all
+        reads (as a percentage) whose sequence's level falls in that slot
+        (:func:`level_slot`).
+        ``extra["Total Deduplicated Percentage"]`` is the number of distinct sequences as
+        a percentage of the number of reads.
 
         ``status`` uses that deduplicated percentage: ``"fail"`` if it is
         < ``duplication.error``; ``"warn"`` if < ``duplication.warn``.
