@@ -106,7 +106,13 @@ def level_slot(dup_level: int) -> int:
         1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10, 100-499 -> 11, 500-999 -> 12,
         1000-4999 -> 13, 5000-9999 -> 14, >= 10000 -> 15.
     """
-    raise NotImplementedError
+    for i, level in reversed(list(enumerate(LEVEL_LABELS))):
+        level_num = int("".join([c for c in level if c.isdigit()]))
+        if "k" in level:
+            level_num *= 1000
+        if dup_level >= level_num:
+            return i
+    return 0
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
