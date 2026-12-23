@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
+
 import polars as pl
 
 from fastqc_pb.aggregate import Tables
@@ -17,24 +19,28 @@ SCHEMA = pl.Schema(
         "Percentage of total": pl.Float64,
     }
 )
-LEVEL_LABELS = [
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    ">10",
-    ">50",
-    ">100",
-    ">500",
-    ">1k",
-    ">5k",
-    ">10k+",
+#: ``(lower bound, label)`` per result row, in row order: a duplication level ``d`` belongs
+#: to the last row whose lower bound is ``<= d``.
+LEVELS: list[tuple[int, str]] = [
+    (1, "1"),
+    (2, "2"),
+    (3, "3"),
+    (4, "4"),
+    (5, "5"),
+    (6, "6"),
+    (7, "7"),
+    (8, "8"),
+    (9, "9"),
+    (10, ">10"),
+    (50, ">50"),
+    (100, ">100"),
+    (500, ">500"),
+    (1000, ">1k"),
+    (5000, ">5k"),
+    (10000, ">10k+"),
 ]
+#: The row labels (``Duplication Level`` column), in row order.
+LEVEL_LABELS = [label for _, label in LEVELS]
 
 
 def corrected_count(
@@ -93,7 +99,7 @@ def corrected_count(
 
 
 def level_slot(dup_level: int) -> int:
-    """Map a duplication level to its row in :data:`LEVEL_LABELS`.
+    """Map a duplication level to its row in :data:`LEVELS` / :data:`LEVEL_LABELS`.
 
     Parameters
     ----------
@@ -105,14 +111,16 @@ def level_slot(dup_level: int) -> int:
     slot : int
         1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10, 100-499 -> 11, 500-999 -> 12,
         1000-4999 -> 13, 5000-9999 -> 14, >= 10000 -> 15.
+
+    Raises
+    ------
+    ValueError
+        ``dup_level`` is less than 1.
     """
-    for i, level in reversed(list(enumerate(LEVEL_LABELS))):
-        level_num = int("".join([c for c in level if c.isdigit()]))
-        if "k" in level:
-            level_num *= 1000
-        if dup_level >= level_num:
-            return i
-    return 0
+    msg = f"duplication level must be >= 1, got {dup_level}"
+    if dup_level < 1:
+        raise ValueError(msg)
+    return bisect_right(LEVELS, dup_level, key=lambda level: level[0]) - 1
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
