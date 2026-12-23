@@ -47,6 +47,28 @@ ADAPTER_POS_SCHEMA = {
 DUP_COUNTS_SCHEMA = {"seq": pl.String, "count": pl.UInt64, "first_idx": pl.UInt64}
 
 
+@dataclass(frozen=True)
+class ChunkStart:
+    """Where a chunk starts in its file: how many reads come before it.
+
+    The two counts differ when earlier chunks hold reads with an empty quality string.
+    Both are 0 for a whole file or its first chunk.
+
+    Attributes
+    ----------
+    start_index : int, default 0
+        Number of reads **with a non-empty quality string** before this chunk. Used only
+        for tile sampling, so the tiles of separately computed chunks merge exactly.
+    read_offset : int, default 0
+        Number of reads (**all** reads, empty ones included) before this chunk. Used only
+        for ``dup_counts.first_idx`` and ``read_count_at_dup_limit``, so they are global
+        read indices.
+    """
+
+    start_index: int = 0
+    read_offset: int = 0
+
+
 @dataclass
 class Tables:
     """All per-file aggregates.
@@ -71,9 +93,10 @@ class Tables:
         with ``javap``):
 
         * Reads with an empty quality string are skipped entirely (not even counted).
-        * Sampling: each remaining read gets a **global** 1-based index (``start_index`` +
-          its index among this chunk's non-empty reads). Reads with index <= 10,000 are
-          used; after that only indices divisible by 10.
+        * Sampling: each remaining read gets a **global** 1-based index
+          (``chunk_start.start_index`` + its index among this chunk's non-empty reads; see
+          :class:`ChunkStart`). Reads with index <= 10,000 are used; after that only indices
+          divisible by 10.
         * The tile comes from the read's header, ``name`` + ``" "`` + ``description``
           (see :func:`get_tile_header`), via :func:`get_tile_split_position` (decided once, by the
           first sampled read) and :func:`parse_tile`.
@@ -120,10 +143,10 @@ class Tables:
             versions used "longer than 75bp").
         Only the first ``cfg.dup_unique_limit`` distinct ``seq`` values (in file order) are
         tracked; occurrences of tracked values keep being counted after the limit.
-        ``first_idx`` is the 0-based global index (``read_offset`` + 0-based index within
-        the chunk) of the first read with that ``seq``; rows are sorted by it.
+        ``first_idx`` is the 0-based global index (``chunk_start.read_offset`` + 0-based
+        index within the chunk) of the first read with that ``seq``; rows are sorted by it.
     read_count_at_dup_limit : int
-        Global 1-based index (``read_offset`` + 1-based index within this chunk) of the
+        Global 1-based index (``chunk_start.read_offset`` + 1-based index within this chunk) of the
         read that added the ``cfg.dup_unique_limit``-th distinct ``seq``; if the limit was
         never reached, the global index of this chunk's last read (``read_offset +
         total_reads``). FastQC calls this ``countAtUniqueLimit``: its ``count`` covers
@@ -263,8 +286,7 @@ def compute_tables(
     cfg: Config,
     adapters: pl.DataFrame,
     filename: str,
-    start_index: int = 0,
-    read_offset: int = 0,
+    chunk_start: ChunkStart | None = None,
 ) -> Tables:
     """Build all :class:`Tables` in one pass.
 
@@ -284,21 +306,18 @@ def compute_tables(
         ``name``).
     filename : str
         Stored in ``Tables.filename`` (file name without directory).
-    start_index : int, default 0
-        Number of reads **with a non-empty quality string** in the file before this chunk
-        (0 for a whole file or the first chunk). Used only for tile sampling, so the
-        tiles of separately computed chunks merge exactly.
-    read_offset : int, default 0
-        Number of reads (**all** reads, empty ones included) in the file before this chunk
-        (0 for a whole file or the first chunk). Used only for ``read_count_at_dup_limit``, so
-        it is a global read index. Differs from ``start_index`` when earlier chunks hold
-        reads with an empty quality string.
+    chunk_start : ChunkStart, optional
+        How many reads come before this chunk in the file. ``None`` means ``ChunkStart()``
+        (a whole file or its first chunk).
 
     Returns
     -------
     tables : Tables
         The aggregates for these reads.
     """
+    chunk_start = chunk_start or ChunkStart()
+    start_index, read_offset = chunk_start.start_index, chunk_start.read_offset
+
     # Defining some operations I'll have to do in each table
     seq = pl.col("sequence").str.to_uppercase()
     codes = (
@@ -454,13 +473,13 @@ def merge_tables(a: Tables, b: Tables, cfg: Config) -> Tables:
     ``filename`` comes from ``a``.
 
     ``tile_pos_qual`` is summed like the other count tables. This is exact provided ``b``
-    was computed with ``start_index`` = ``a``'s start index + ``a``'s number of non-empty
-    reads (``a.total_reads`` minus its length-0 reads). Tile state: ``tile_split_position``
-    is ``a``'s if set, else ``b``'s; the result is disabled (empty tile table) if either
-    input is, or if both have a split position and they differ.
+    was computed with ``chunk_start.start_index`` = ``a``'s start index + ``a``'s number of
+    non-empty reads (``a.total_reads`` minus its length-0 reads). Tile state:
+    ``tile_split_position`` is ``a``'s if set, else ``b``'s; the result is disabled (empty
+    tile table) if either input is, or if both have a split position and they differ.
 
     ``dup_counts`` and ``read_count_at_dup_limit`` depend on read order. They assume ``b`` was
-    computed with ``read_offset`` = ``a``'s read offset + ``a.total_reads``, so that
+    computed with ``chunk_start.read_offset`` = ``a``'s read offset + ``a.total_reads``, so that
     ``first_idx`` is a global index in both. ``dup_counts`` is grouped by ``seq`` (``count``
     summed, ``first_idx`` the min), sorted by ``first_idx`` and cut to the first
     ``cfg.dup_unique_limit`` rows. This keeps every key ``a`` tracked, then adds ``b``'s new

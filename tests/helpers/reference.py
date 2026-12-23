@@ -26,6 +26,7 @@ from fastqc_pb.aggregate import (
     POS_QUAL_SCHEMA,
     READ_HIST_SCHEMA,
     TILE_POS_QUAL_SCHEMA,
+    ChunkStart,
     Tables,
 )
 from fastqc_pb.config import Config
@@ -159,8 +160,7 @@ def reference_tables(
     cfg: Config | None = None,
     adapters: pl.DataFrame | None = None,
     filename: str = "test.fastq",
-    start_index: int = 0,
-    read_offset: int = 0,
+    chunk_start: ChunkStart | None = None,
 ) -> Tables:
     """Build ``Tables`` the slow, obvious way.
 
@@ -175,10 +175,8 @@ def reference_tables(
         ``None`` means the bundled default adapters.
     filename : str, default "test.fastq"
         Stored as ``Tables.filename``.
-    start_index : int, default 0
-        Non-empty reads before this chunk (for tile sampling).
-    read_offset : int, default 0
-        All reads before this chunk (for ``read_count_at_dup_limit``).
+    chunk_start : ChunkStart, optional
+        Reads before this chunk. ``None`` means ``ChunkStart()``.
 
     Returns
     -------
@@ -187,6 +185,8 @@ def reference_tables(
     """
     cfg = cfg or Config()
     adapters = DEFAULT_ADAPTERS if adapters is None else adapters
+    chunk_start = chunk_start or ChunkStart()
+    start_index, read_offset = chunk_start.start_index, chunk_start.read_offset
 
     read_hist: Counter = Counter()
     pos_qual: Counter = Counter()

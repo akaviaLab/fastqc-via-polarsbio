@@ -14,6 +14,7 @@ from fastqc_pb.aggregate import (
     POS_QUAL_SCHEMA,
     READ_HIST_SCHEMA,
     TILE_POS_QUAL_SCHEMA,
+    ChunkStart,
     Tables,
     compute_tables,
     get_tile_header,
@@ -45,7 +46,7 @@ SCHEMAS = {
 
 
 def tables_from_reads(
-    write_reads, reads, cfg=None, adapters=None, start_index=0, read_offset=0, name="r.fastq"
+    write_reads, reads, cfg=None, adapters=None, chunk_start=None, name="r.fastq"
 ) -> Tables:
     """compute_tables on reads written to a temp FASTQ."""
     path = write_reads(reads, name)
@@ -54,8 +55,7 @@ def tables_from_reads(
         cfg or Config(),
         DEFAULT_ADAPTERS if adapters is None else adapters,
         name,
-        start_index=start_index,
-        read_offset=read_offset,
+        chunk_start,
     )
 
 
@@ -249,7 +249,7 @@ def test_tile_sampling_after_10000_reads(write_reads) -> None:
 
 
 def test_tile_sampling_uses_start_index(write_reads) -> None:
-    t = tables_from_reads(write_reads, _tile_reads(10_050), start_index=5)
+    t = tables_from_reads(write_reads, _tile_reads(10_050), chunk_start=ChunkStart(start_index=5))
     # global indices 6..10055: 6..10000 (9995 reads) + 10010..10050 (5 reads)
     assert t.tile_pos_qual["count"].to_list() == [10_000]
 
@@ -312,7 +312,7 @@ def test_tile_sampling_marker(write_reads, marker, sampled) -> None:
 )
 def test_tile_sampling_marker_with_start_index(write_reads, start_index, marker, sampled) -> None:
     reads = _marker_reads(max(marker + 10, 30), marker)
-    t = tables_from_reads(write_reads, reads, start_index=start_index)
+    t = tables_from_reads(write_reads, reads, chunk_start=ChunkStart(start_index=start_index))
     assert _marker_sampled(t) is sampled
 
 
@@ -375,7 +375,7 @@ def test_tile_split_from_first_sampled_read_in_chunk(
     write_reads, start_index, split, tiles
 ) -> None:
     reads = [Read("H:1:31:5:6", "A", phred(30, 1))] + _tile7_reads(29)
-    t = tables_from_reads(write_reads, reads, start_index=start_index)
+    t = tables_from_reads(write_reads, reads, chunk_start=ChunkStart(start_index=start_index))
     assert t.tile_split_position == split
     assert t.tiles_disabled is (tiles is None)
     assert set(t.tile_pos_qual["tile"].to_list()) == (tiles or set())
@@ -474,16 +474,23 @@ def test_dup_limit_not_reached(write_reads) -> None:
 def test_read_count_at_dup_limit_uses_read_offset(write_reads) -> None:
     seqs = ["AAAA", "CCCC", "AAAA", "GGGG", "TTTT"]
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(seqs)]
-    reached = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=3), read_offset=100)
+    reached = tables_from_reads(
+        write_reads, reads, cfg=Config(dup_unique_limit=3), chunk_start=ChunkStart(read_offset=100)
+    )
     assert reached.read_count_at_dup_limit == 104  # GGGG is the 4th read of this chunk
-    not_reached = tables_from_reads(write_reads, reads, read_offset=100)
+    not_reached = tables_from_reads(write_reads, reads, chunk_start=ChunkStart(read_offset=100))
     assert not_reached.read_count_at_dup_limit == 105  # the chunk's last read
 
 
 def test_read_count_at_dup_limit_read_offset_beyond_uint32(write_reads) -> None:
     """The row index is UInt32; adding a large ``read_offset`` must not wrap around."""
     reads = [Read(f"r{i}", s, phred(30, 4)) for i, s in enumerate(["AAAA", "CCCC"])]
-    t = tables_from_reads(write_reads, reads, cfg=Config(dup_unique_limit=2), read_offset=2**32 - 1)
+    t = tables_from_reads(
+        write_reads,
+        reads,
+        cfg=Config(dup_unique_limit=2),
+        chunk_start=ChunkStart(read_offset=2**32 - 1),
+    )
     assert t.read_count_at_dup_limit == 2**32 + 1
 
 
@@ -493,8 +500,12 @@ def test_start_index_and_read_offset_are_independent(write_reads) -> None:
     seqs = ["A", "C", "A", "G"] + ["A"] * 10_046  # 3rd distinct seq at the 4th read
     reads = [Read(f"I:1:F:1:7:{i}:0", s, phred(30, 1)) for i, s in enumerate(seqs)]
     cfg = Config(dup_unique_limit=3)
-    got = tables_from_reads(write_reads, reads, cfg=cfg, start_index=5, read_offset=12)
-    want = reference_tables(reads, cfg, filename="r.fastq", start_index=5, read_offset=12)
+    got = tables_from_reads(
+        write_reads, reads, cfg=cfg, chunk_start=ChunkStart(start_index=5, read_offset=12)
+    )
+    want = reference_tables(
+        reads, cfg, filename="r.fastq", chunk_start=ChunkStart(start_index=5, read_offset=12)
+    )
     assert want.read_count_at_dup_limit == 16
     assert want.tile_pos_qual["count"].to_list() == [10_000]  # 9995 + 5, as with start 5
     assert_tables_equal(got, want)
@@ -530,7 +541,10 @@ def _split_merge(reads, k, cfg=None) -> Tables:
     a = reference_tables(reads[:k], cfg, filename="x.fastq")
     nonempty_before = sum(1 for r in reads[:k] if r.qual)
     b = reference_tables(
-        reads[k:], cfg, filename="x.fastq", start_index=nonempty_before, read_offset=k
+        reads[k:],
+        cfg,
+        filename="x.fastq",
+        chunk_start=ChunkStart(start_index=nonempty_before, read_offset=k),
     )
     return merge_tables(a, b, cfg)
 
@@ -601,8 +615,7 @@ def test_merge_dup_respects_limit() -> None:
     b = reference_tables(
         [Read("r", s, phred(30, 4)) for s in ["GGGG", "TTTT", "AAAA"]],
         cfg,
-        start_index=2,
-        read_offset=2,
+        chunk_start=ChunkStart(start_index=2, read_offset=2),
     )
     m = merge_tables(a, b, cfg)
     counts = dict(m.dup_counts.select("seq", "count").iter_rows())
@@ -615,7 +628,7 @@ def test_merge_dup_respects_limit() -> None:
 def test_merge_does_not_mutate_inputs() -> None:
     reads = FILES["uniform_q30.fastq"][0]()
     a = reference_tables(reads[:50])
-    b = reference_tables(reads[50:], start_index=50, read_offset=50)
+    b = reference_tables(reads[50:], chunk_start=ChunkStart(start_index=50, read_offset=50))
     a_before = a.pos_qual.clone()
     merge_tables(a, b, Config())
     assert_frame_equal(a.pos_qual, a_before)
@@ -625,7 +638,11 @@ def test_merge_does_not_mutate_inputs() -> None:
 @pytest.mark.merge
 def test_merge_min_qchar_and_filename() -> None:
     a = reference_tables([Read("a", "A", "I")], filename="first.fq")
-    b = reference_tables([Read("b", "A", "#")], filename="second.fq", start_index=1, read_offset=1)
+    b = reference_tables(
+        [Read("b", "A", "#")],
+        filename="second.fq",
+        chunk_start=ChunkStart(start_index=1, read_offset=1),
+    )
     m = merge_tables(a, b, Config())
     assert m.min_qchar == 35
     assert m.filename == "first.fq"
