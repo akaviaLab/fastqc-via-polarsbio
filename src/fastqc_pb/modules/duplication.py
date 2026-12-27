@@ -10,6 +10,7 @@ import polars as pl
 from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
 from fastqc_pb.limits import Limits
+from fastqc_pb.modules._common import grade_low_is_bad
 from fastqc_pb.types import ModuleResult
 
 NAME = "Sequence Duplication Levels"
@@ -158,8 +159,8 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
 
     total = sum(slot_reads)
     dedup = distinct / total * 100 if total else 100.0
-    warn, error = limits["duplication"]["warn"], limits["duplication"]["error"]
-    status = "fail" if dedup < error else "warn" if dedup < warn else "pass"
+    lim = limits["duplication"]
+    status = grade_low_is_bad(dedup, lim["warn"], lim["error"])
 
     table = pl.DataFrame(
         {"Duplication Level": LEVEL_LABELS, "Percentage of total": slot_reads}, schema=SCHEMA

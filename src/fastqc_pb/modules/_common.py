@@ -25,7 +25,11 @@ def grade_high_is_bad(value: float, warn: float, error: float) -> Status:
     status : {"pass", "warn", "fail"}
         ``"fail"`` if ``value > error``, ``"warn"`` if ``value > warn``, else ``"pass"``.
     """
-    raise NotImplementedError
+    if value > error:
+        return "fail"
+    if value > warn:
+        return "warn"
+    return "pass"
 
 
 def grade_low_is_bad(value: float, warn: float, error: float) -> Status:
@@ -48,7 +52,11 @@ def grade_low_is_bad(value: float, warn: float, error: float) -> Status:
     status : {"pass", "warn", "fail"}
         ``"fail"`` if ``value < error``, ``"warn"`` if ``value < warn``, else ``"pass"``.
     """
-    raise NotImplementedError
+    if value < error:
+        return "fail"
+    if value < warn:
+        return "warn"
+    return "pass"
 
 
 def phred_percentile(counts: dict[int, int], percentile: int) -> int:

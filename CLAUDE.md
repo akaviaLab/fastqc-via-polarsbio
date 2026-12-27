@@ -29,6 +29,21 @@
   `.venv/bin` first (put it on `PATH` so `fastqc` finds `java`); on a computer without them,
   say so rather than relying on memory alone.
 
+## Code style
+
+- Prefer early returns over chained or complicated one-line conditionals: one condition per
+  `if`, each returning its result, with the default as the last `return`. Never nest
+  `x if a else y if b else z`. If the value is needed in the middle of a function, move the
+  choice into a small helper. A single short `x if a else y` is fine.
+
+  ```python
+  if value < error:
+      return "fail"
+  if value < warn:
+      return "warn"
+  return "pass"
+  ```
+
 ## Docstring style: numpy
 
 Every public function, method, property and dataclass gets a numpy-style docstring.
