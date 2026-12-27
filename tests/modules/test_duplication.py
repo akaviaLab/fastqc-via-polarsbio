@@ -40,30 +40,40 @@ def reads_from(seqs) -> list[Read]:
         (1, 0),
         (9, 8),
         (10, 9),
-        (49, 9),
-        (50, 10),
-        (99, 10),
-        (100, 11),
-        (499, 11),
-        (500, 12),
-        (999, 12),
-        (1000, 13),
-        (4999, 13),
-        (5000, 14),
-        (9999, 14),
-        (10_000, 15),
+        (50, 9),
+        (51, 10),
+        (100, 10),
+        (101, 11),
+        (500, 11),
+        (501, 12),
+        (1000, 12),
+        (1001, 13),
+        (5000, 13),
+        (5001, 14),
+        (10_000, 14),
+        (10_001, 15),
         (10**6, 15),
     ],
 )
 def test_level_slot(level, slot) -> None:
+    """Boundaries checked against FastQC 0.12.1 runs."""
     assert duplication.level_slot(level) == slot
 
 
-def test_corrected_count() -> None:
-    assert duplication.corrected_count(10, 10, 2, 3) == 3  # limit never reached
-    assert duplication.corrected_count(90, 100, 2, 20) == 20  # 100 - 20 < 90
-    # p_not = prod_{i<10} (98-i)/(100-i) = (90*89)/(100*99); 3 / (1 - p_not)
-    assert duplication.corrected_count(10, 100, 2, 3) == pytest.approx(3 * 9900 / 1890)
+@pytest.mark.parametrize(
+    ("args", "want"),
+    [
+        ((10, 10, 2, 3), 3),  # limit never reached
+        ((90, 100, 2, 20), 20),  # 100 - 20 < 90
+        # p_not = prod_{i<10} (98-i)/(100-i) = (90*89)/(100*99); 3 / (1 - p_not)
+        ((10, 100, 2, 3), 3 * 9900 / 1890),
+    ],
+)
+def test_corrected_count(args, want) -> None:
+    got = duplication.corrected_count(*args)
+    assert got == pytest.approx(want)
+    # An int would break ``map_elements(..., return_dtype=pl.Float64)``.
+    assert isinstance(got, float)
 
 
 def test_duplicates_fixture_exact() -> None:

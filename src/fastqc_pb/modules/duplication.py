@@ -20,7 +20,8 @@ SCHEMA = pl.Schema(
     }
 )
 #: ``(lower bound, label)`` per result row, in row order: a duplication level ``d`` belongs
-#: to the last row whose lower bound is ``<= d``.
+#: to the last row whose lower bound is ``<= d``. As in FastQC 0.12.1, ``">50"`` and up are
+#: strict (50 copies is ``">10"``), but ``">10"`` includes 10.
 LEVELS: list[tuple[int, str]] = [
     (1, "1"),
     (2, "2"),
@@ -32,12 +33,12 @@ LEVELS: list[tuple[int, str]] = [
     (8, "8"),
     (9, "9"),
     (10, ">10"),
-    (50, ">50"),
-    (100, ">100"),
-    (500, ">500"),
-    (1000, ">1k"),
-    (5000, ">5k"),
-    (10000, ">10k+"),
+    (51, ">50"),
+    (101, ">100"),
+    (501, ">500"),
+    (1001, ">1k"),
+    (5001, ">5k"),
+    (10001, ">10k+"),
 ]
 #: The row labels (``Duplication Level`` column), in row order.
 LEVEL_LABELS = [label for _, label in LEVELS]
@@ -85,9 +86,9 @@ def corrected_count(
         (``>= n_observed``).
     """
     if count_at_limit == total_count:
-        return n_observed
+        return float(n_observed)
     if total_count - n_observed < count_at_limit:
-        return n_observed
+        return float(n_observed)
     p_not = 1.0
     limit_of_caring = 1 - n_observed / (n_observed + 0.01)
     for i in range(count_at_limit):
@@ -95,7 +96,7 @@ def corrected_count(
         if p_not < limit_of_caring:
             p_not = 0.0
             break
-    return n_observed / (1 - p_not)
+    return float(n_observed / (1 - p_not))
 
 
 def level_slot(dup_level: int) -> int:
@@ -109,8 +110,8 @@ def level_slot(dup_level: int) -> int:
     Returns
     -------
     slot : int
-        1-9 -> 0-8, 10-49 -> 9, 50-99 -> 10, 100-499 -> 11, 500-999 -> 12,
-        1000-4999 -> 13, 5000-9999 -> 14, >= 10000 -> 15.
+        1-9 -> 0-8, 10-50 -> 9, 51-100 -> 10, 101-500 -> 11, 501-1000 -> 12,
+        1001-5000 -> 13, 5001-10000 -> 14, >= 10001 -> 15.
 
     Raises
     ------

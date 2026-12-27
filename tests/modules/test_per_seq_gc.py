@@ -50,6 +50,7 @@ def test_gc_model_shape(length) -> None:
         bins = [p for p, _ in entry]
         assert bins == sorted(bins) and all(0 <= p <= 100 for p in bins)
         assert all(0 < w <= 1 for _, w in entry)
+        assert all(isinstance(w, float) for _, w in entry)  # not int 1
     # every percentage bin's claims add up to exactly 1 across all g
     totals: dict[int, float] = {}
     for entry in model:

@@ -3,13 +3,20 @@
 ## Project basics
 
 - Package `fastqc_pb` (src layout); plan and status in `PLAN.md`.
-- Virtualenv `.venv` in the repo root (the conda env `fastqc-pb` is gone); run tools as
-  `.venv/bin/{python,pytest,ruff}`.
+- Environments differ between the user's computers, so check the current one
+  (`ls -ld .venv`) instead of assuming. Always run tools as
+  `.venv/bin/{python,pytest,ruff}`, which works on both:
+  - WSL laptop: conda works. `.venv` is a symlink to the conda env
+    `~/miniforge3/envs/fastqc-pb`, which also has FastQC 0.12.1, `java` and `javap`.
+  - Linux computer: conda was failing. `.venv` is a plain virtualenv, without FastQC or Java.
+  - `.vscode/settings.json` (`python-envs.*`: conda or venv) depends on the computer too, so
+    don't commit local changes to it unless asked.
 - Lint/format: `ruff check src tests && ruff format src tests` (line length 100).
 - Type check: `.venv/bin/pyrefly check src tests` (config in `[tool.pyrefly]` in
   `pyproject.toml`; it also honours `# pyright: ignore` comments).
 - Markdown lint: `markdownlint-cli2 "**/*.md"` (config `.markdownlint-cli2.yaml`, MD013 off;
-  ignores `tests/data` and `.venv`). Installed globally with npm (`/usr/local/bin`).
+  ignores `tests/data` and `.venv`). Installed with npm, in `/usr/local/bin` or `.venv/bin`
+  depending on the computer.
 - Pre-commit hook `.githooks/pre-commit` runs `ruff check --fix`, `ruff format` and
   `markdownlint-cli2 --fix` on staged files and re-stages them. It takes tools from
   `$FASTQC_PB_BIN`, else `.venv/bin`, and skips Markdown lint when `markdownlint-cli2` is
@@ -18,8 +25,9 @@
   bodies `raise NotImplementedError`); the user writes the implementations. Don't fill in
   `NotImplementedError` bodies unless asked.
 - FastQC 0.12.1 is the reference. Verify behaviour against the real `fastqc` (toy inputs,
-  or `javap -c` on its classes) rather than from memory. The venv has no FastQC or Java;
-  when they are unavailable, say so rather than relying on memory alone.
+  or `javap -c` on its classes) rather than from memory. Look for them in
+  `.venv/bin` first (put it on `PATH` so `fastqc` finds `java`); on a computer without them,
+  say so rather than relying on memory alone.
 
 ## Docstring style: numpy
 
