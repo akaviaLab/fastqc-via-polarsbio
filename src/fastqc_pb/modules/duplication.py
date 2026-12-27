@@ -146,4 +146,21 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         ``status`` uses that deduplicated percentage: ``"fail"`` if it is
         < ``duplication.error``; ``"warn"`` if < ``duplication.warn``.
     """
+    levels = tables.dup_counts.group_by("count").agg(pl.len().alias("n"))
+    corrected = [
+        corrected_count(tables.read_count_at_dup_limit, tables.total_reads, d, n)
+        for d, n in levels.select("count", "n").iter_rows()
+    ]
+    levels = (
+        levels.with_columns(
+            pl.Series("corrected", corrected, dtype=pl.Float64),
+            pl.col("count").map_elements(level_slot, return_dtype=pl.Int64).alias("slot"),
+        )
+        .with_columns(
+            reads=pl.col("corrected") * pl.col("count"),
+        )
+        .group_by("slot")
+        .agg(pl.col("reads").sum())
+    )
+    print("Check")
     raise NotImplementedError

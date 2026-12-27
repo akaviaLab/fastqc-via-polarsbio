@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from fastqc_pb.config import Config
@@ -120,3 +122,23 @@ def test_correction_applied_after_limit() -> None:
     assert res.extra["Total Deduplicated Percentage"] == pytest.approx(
         (9 / 7 + 15 / 8) / raw_total * 100
     )
+
+
+def test_levels_sharing_a_slot_are_summed() -> None:
+    a, b, c = distinct(3)
+    res = run_module(duplication, reads_from([a] * 10 + [b] * 20 + [c] * 10))
+    got = get_rows(res)
+    assert [r[0] for r in got] == LABELS  # one ">10" row, not one per level
+    assert [r[1] for r in got] == [100.0 if lbl == ">10" else 0.0 for lbl in LABELS]
+    assert res.extra["Total Deduplicated Percentage"] == pytest.approx(3 / 40 * 100)
+
+
+def test_no_reads() -> None:
+    """FastQC 0.12.1 on an empty FASTQ: 100% deduplicated, pass, NaN in every row."""
+    res = run_module(duplication, [])
+    assert res.table.schema == duplication.SCHEMA
+    got = get_rows(res)
+    assert [r[0] for r in got] == LABELS
+    assert all(math.isnan(r[1]) for r in got)
+    assert res.extra["Total Deduplicated Percentage"] == 100.0
+    assert res.status == "pass"
