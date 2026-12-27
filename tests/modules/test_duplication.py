@@ -74,7 +74,7 @@ def test_level_slot(level, slot) -> None:
 def test_corrected_count(args, want) -> None:
     got = duplication.corrected_count(*args)
     assert got == pytest.approx(want)
-    # An int would break ``map_elements(..., return_dtype=pl.Float64)``.
+    # ``==`` can't tell 3 from 3.0, and the early returns start from an int.
     assert isinstance(got, float)
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from bisect import bisect_right
 
 import polars as pl
@@ -56,7 +57,7 @@ def corrected_count(
 
         ``p_miss = C(N - d, M) / C(N, M)``,
 
-    i.e. the product over ``i = 0 .. M-1`` of ``(N - i - d) / (N - i)``. Each tracked
+    i.e. the product over ``j = 0 .. d-1`` of ``(N - M - j) / (N - j)``. Each tracked
     sequence then stands for ``1 / (1 - p_miss)`` real ones, so the estimate is
     ``n_observed / (1 - p_miss)``.
 
@@ -64,9 +65,8 @@ def corrected_count(
 
     * No correction (return ``n_observed``) when the limit was never reached
       (``M == N``), or when ``N - n_observed < M``.
-    * Stop early: build ``p_miss`` factor by factor, and once it drops below
-      ``1 - n_observed / (n_observed + 0.01)``, treat it as 0. Past that point the
-      correction would add less than 0.01 sequences, so it is not worth computing.
+    * No correction either when ``p_miss`` is below
+      ``1 - n_observed / (n_observed + 0.01)``: it would add less than 0.01 sequences.
 
     Parameters
     ----------
@@ -89,14 +89,15 @@ def corrected_count(
         return float(n_observed)
     if total_count - n_observed < count_at_limit:
         return float(n_observed)
-    p_not = 1.0
-    limit_of_caring = 1 - n_observed / (n_observed + 0.01)
-    for i in range(count_at_limit):
-        p_not *= ((total_count - i) - dup_level) / (total_count - i)
-        if p_not < limit_of_caring:
-            p_not = 0.0
-            break
-    return float(n_observed / (1 - p_not))
+    # FastQC multiplies the M factors (N - i - d) / (N - i) and stops once the product is
+    # below the cut-off. These d factors give the same product, and as FastQC's running
+    # product only shrinks, checking the cut-off once at the end decides the same.
+    p_miss = math.prod(
+        (total_count - count_at_limit - j) / (total_count - j) for j in range(dup_level)
+    )
+    if p_miss < 1 - n_observed / (n_observed + 0.01):
+        return float(n_observed)
+    return n_observed / (1 - p_miss)
 
 
 def level_slot(dup_level: int) -> int:
@@ -118,8 +119,8 @@ def level_slot(dup_level: int) -> int:
     ValueError
         ``dup_level`` is less than 1.
     """
-    msg = f"duplication level must be >= 1, got {dup_level}"
     if dup_level < 1:
+        msg = f"duplication level must be >= 1, got {dup_level}"
         raise ValueError(msg)
     return bisect_right(LEVELS, dup_level, key=lambda level: level[0]) - 1
 
@@ -146,21 +147,21 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         ``status`` uses that deduplicated percentage: ``"fail"`` if it is
         < ``duplication.error``; ``"warn"`` if < ``duplication.warn``.
     """
-    levels = tables.dup_counts.group_by("count").agg(pl.len().alias("n"))
-    corrected = [
-        corrected_count(tables.read_count_at_dup_limit, tables.total_reads, d, n)
-        for d, n in levels.select("count", "n").iter_rows()
-    ]
-    levels = (
-        levels.with_columns(
-            pl.Series("corrected", corrected, dtype=pl.Float64),
-            pl.col("count").map_elements(level_slot, return_dtype=pl.Int64).alias("slot"),
+    distinct = 0.0
+    slot_reads = [0.0] * len(LEVELS)
+    for level, n_observed in tables.dup_counts["count"].value_counts(name="n").iter_rows():
+        corrected = corrected_count(
+            tables.read_count_at_dup_limit, tables.total_reads, level, n_observed
         )
-        .with_columns(
-            reads=pl.col("corrected") * pl.col("count"),
-        )
-        .group_by("slot")
-        .agg(pl.col("reads").sum())
-    )
-    print("Check")
-    raise NotImplementedError
+        distinct += corrected
+        slot_reads[level_slot(level)] += corrected * level
+
+    total = sum(slot_reads)
+    dedup = distinct / total * 100 if total else 100.0
+    warn, error = limits["duplication"]["warn"], limits["duplication"]["error"]
+    status = "fail" if dedup < error else "warn" if dedup < warn else "pass"
+
+    table = pl.DataFrame(
+        {"Duplication Level": LEVEL_LABELS, "Percentage of total": slot_reads}, schema=SCHEMA
+    ).with_columns(pl.col("Percentage of total") / total * 100)
+    return ModuleResult(NAME, status, table, {"Total Deduplicated Percentage": dedup})
