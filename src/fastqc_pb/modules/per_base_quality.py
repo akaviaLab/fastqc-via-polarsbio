@@ -8,7 +8,8 @@ from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
 from fastqc_pb.grouping import base_groups, group_label
 from fastqc_pb.limits import Limits
-from fastqc_pb.types import ModuleResult
+from fastqc_pb.modules._common import grade_low_is_bad
+from fastqc_pb.types import ModuleResult, Status
 
 NAME = "Per base sequence quality"
 #: Column names (FastQC header order) and dtypes of the result table.
@@ -32,6 +33,44 @@ PERCENTILES = {
     "10th Percentile": 10,
     "90th Percentile": 90,
 }
+
+
+def get_bin_df(tables: Tables, cfg: Config) -> pl.DataFrame:
+    """Generate a DataFrame containing bin sizes, starts and ends.
+
+    This function creates a bin DataFrame continaing bin position, start and Base,
+    where group starts and ends are based  on :func:`~fastqc_pb.grouping.base_groups`
+    which takes ``max_length``,
+                ``cfg.nogroup``;
+    It lists one row per position for all bases in each bin, so the start and Base are
+    identical, and can be used for grouping.
+    ``Base`` is :func:`~fastqc_pb.grouping.group_label` of the bin's ``(start, end)``.
+
+    Parameters
+    ----------
+    tables : Tables
+        Aggregates from ``compute_tables``.
+    cfg : Config
+        Run options.
+
+    Returns
+    -------
+    pl.DataFrame
+        a DataFrame with position (UInt32), start (UInt32) and Base (String label as
+        described above).
+    """
+    bin_groups = base_groups(tables.max_length, cfg.nogroup)
+    bin_rows = [
+        (position, start, group_label(start, end))
+        for start, end in bin_groups
+        for position in range(start, end + 1)
+    ]
+    bin_df = pl.DataFrame(
+        bin_rows,
+        orient="row",
+        schema={"position": pl.UInt32, "start": pl.UInt32, "Base": pl.String},
+    )
+    return bin_df
 
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
@@ -82,17 +121,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         )
     )
 
-    bin_groups = base_groups(tables.max_length, cfg.nogroup)
-    bin_rows = [
-        (position, start, group_label(start, end))
-        for start, end in bin_groups
-        for position in range(start, end + 1)
-    ]
-    bin_df = pl.DataFrame(
-        bin_rows,
-        orient="row",
-        schema={"position": pl.UInt32, "start": pl.UInt32, "Base": pl.String},
-    )
+    bin_df = get_bin_df(tables, cfg)
 
     per_bin = (  # noqa: F841
         bin_df.join(per_position, on="position", how="left")
@@ -101,11 +130,50 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         )  # This nulls the columns when n NOT greater than 100
         .group_by(pl.col("start"), pl.col("Base"))
         .agg(pl.col(["Mean", *list(PERCENTILES.keys())]).mean())
+        .sort("start")
         .with_columns(
             pl.col("Mean").fill_null(strategy="zero"),
             pl.col(PERCENTILES.keys()).fill_null(float("nan")),
         )
     )
 
-    #    status_lower_quarter_quality_base = grade_low_is_bad(per_bin.select(pl.col("Lower Quartile").min()).item(), limits[""])  # noqa: E501, ERA001
-    print("Check")
+    status_lower_quarter_quality_base = grade_low_is_bad(
+        value=per_bin.select(pl.col("Lower Quartile").min()).item(),
+        warn=limits["quality_base_lower"]["warn"],
+        error=limits["quality_base_lower"]["error"],
+    )
+    status_median_quality_base = grade_low_is_bad(
+        value=per_bin.select(pl.col("Median").min()).item(),
+        warn=limits["quality_base_median"]["warn"],
+        error=limits["quality_base_median"]["error"],
+    )
+
+    def unify_two_statuses(status1: Status, status2: Status) -> Status:
+        """_Take two status and return the worst of them.
+
+        It will return pass if both pass, warn if at least one warns and
+        there are no failed statuses, and fail otherwise.
+
+        Parameters
+        ----------
+        status1 : Status
+            _A "pass", "warn" or "fail" string
+        status2 : Status
+            __A "pass", "warn" or "fail" string
+
+        Returns
+        -------
+        Status
+            __A "pass", "warn" or "fail" string
+        """
+        if status1 == "error" or status2 == "error":
+            return "error"
+        if status1 == status2:
+            return status1
+        return "warn"
+
+    status_quality_base = unify_two_statuses(
+        status_lower_quarter_quality_base, status_median_quality_base
+    )
+
+    return ModuleResult(name=NAME, status=status_quality_base, table=per_bin)
