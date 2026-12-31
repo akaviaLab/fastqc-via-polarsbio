@@ -73,7 +73,7 @@ def get_bin_df(tables: Tables, cfg: Config) -> pl.DataFrame:
     return bin_df
 
 
-def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
+def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
     """Compute the Per base sequence quality module.
 
     Phred = ``qchar - tables.encoding.offset``. For each **position**: the mean, plus the
@@ -96,8 +96,10 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
 
     Returns
     -------
-    result : ModuleResult
-        ``name=NAME``, table schema :data:`SCHEMA`. One row per bin from
+    result : ModuleResult or None
+        ``None`` when ``tables.max_length`` is 0, i.e. there are no reads or only
+        zero-length ones (FastQC omits the module). Otherwise ``name=NAME``, table schema
+        :data:`SCHEMA`. One row per bin from
         :func:`~fastqc_pb.grouping.base_groups` of ``max_length``, ``cfg.nogroup``; ``Base`` is
         :func:`~fastqc_pb.grouping.group_label` of the bin's ``(start, end)``.
 
@@ -105,6 +107,9 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         or median < ``quality_base_median.error``; ``"warn"`` likewise with the warn
         thresholds; otherwise ``"pass"``. NaN values are skipped.
     """
+    if tables.max_length == 0:
+        return None
+
     n = pl.col("count").sum()
     running = pl.col("count").cum_sum()
     per_position = (

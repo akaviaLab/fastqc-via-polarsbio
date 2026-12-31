@@ -7,7 +7,7 @@ import pytest
 
 from fastqc_pb.modules import per_seq_quality
 from helpers.fastq import Read, phred
-from helpers.modules import get_rows, run_module, same
+from helpers.modules import get_rows, run_module, run_module_or_none, same
 
 
 def test_histogram_exact() -> None:
@@ -37,3 +37,17 @@ def test_status_uses_less_or_equal(q, status) -> None:
 def test_mode_tie_takes_lowest() -> None:
     reads = same("ACGT", 25, 2) + same("ACGT", 35, 2, prefix="s")
     assert run_module(per_seq_quality, reads).status == "warn"  # mode 25, not 35
+
+
+@pytest.mark.parametrize(
+    "reads",
+    [
+        [],
+        [Read("a", "", ""), Read("b", "", "")],
+    ],
+    ids=["no_reads", "zero_length_reads"],
+)
+def test_no_bases_returns_none(reads) -> None:
+    # FastQC 0.12.1 leaves this module out of fastqc_data.txt and summary.txt for both
+    # inputs (checked with fastqc).
+    assert run_module_or_none(per_seq_quality, reads) is None

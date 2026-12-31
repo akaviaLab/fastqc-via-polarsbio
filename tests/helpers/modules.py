@@ -22,8 +22,8 @@ def run_module_or_none(
 ) -> ModuleResult | None:
     """``module.compute`` on reference tables built from ``reads``; may return ``None``.
 
-    Use this only for modules that can be omitted (Per tile sequence quality); otherwise
-    use :func:`run_module`.
+    Use this only to test that a module is omitted (Per tile sequence quality, Per base
+    sequence quality, Per sequence quality scores); otherwise use :func:`run_module`.
 
     Parameters
     ----------

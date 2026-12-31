@@ -9,7 +9,7 @@ import pytest
 from fastqc_pb.config import Config
 from fastqc_pb.modules import per_base_quality
 from helpers.fastq import Read, phred
-from helpers.modules import get_rows, run_module, same
+from helpers.modules import get_rows, run_module, run_module_or_none, same
 
 NaN = float("nan")
 
@@ -114,3 +114,17 @@ def test_status_boundaries(spec, status) -> None:
 def test_custom_limits(limits) -> None:
     limits["quality_base_median"]["warn"] = 31
     assert run_module(per_base_quality, same("A", 30, 101), limits=limits).status == "warn"
+
+
+@pytest.mark.parametrize(
+    "reads",
+    [
+        [],
+        [Read("a", "", ""), Read("b", "", "")],
+    ],
+    ids=["no_reads", "zero_length_reads"],
+)
+def test_no_bases_returns_none(reads) -> None:
+    # FastQC 0.12.1 leaves this module out of fastqc_data.txt and summary.txt for both
+    # inputs (checked with fastqc).
+    assert run_module_or_none(per_base_quality, reads) is None

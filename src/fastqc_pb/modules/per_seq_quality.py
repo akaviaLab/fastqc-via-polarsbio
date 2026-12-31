@@ -19,7 +19,7 @@ SCHEMA = pl.Schema(
 )
 
 
-def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
+def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult | None:
     """Compute the Per sequence quality scores module (histogram of per-read mean quality).
 
     A read's quality is ``mean_qchar - offset``, where ``mean_qchar`` is already floored.
@@ -27,9 +27,11 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
 
     Returns
     -------
-    result : ModuleResult
-        ``name=NAME``, table schema :data:`SCHEMA`. Rows cover **every** integer from the
-        minimum to the maximum quality seen, with ``0.0`` for gaps.
+    result : ModuleResult or None
+        ``None`` when ``tables.max_length`` is 0, i.e. there are no reads or only
+        zero-length ones (FastQC omits the module). Otherwise ``name=NAME``, table schema
+        :data:`SCHEMA`. Rows cover **every** integer from the minimum to the maximum
+        quality seen, with ``0.0`` for gaps.
 
         ``status`` uses the mode (the most frequent quality; on a tie, the lowest one
         wins). ``"fail"`` if mode **<=** ``quality_sequence.error``; ``"warn"`` if mode

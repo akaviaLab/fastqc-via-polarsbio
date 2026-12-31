@@ -19,7 +19,8 @@ limits : Limits
 
 Each module's ``Returns`` section describes its ``result`` (the table rows) and
 how its ``status`` is decided. ``None`` means the module is not applicable and is
-left out of the report (only Per tile sequence quality does this).
+left out of the report. Only three modules do this: Per tile sequence quality, and, when
+there are no bases at all, Per base sequence quality and Per sequence quality scores.
 """
 
 from __future__ import annotations
