@@ -123,7 +123,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
 
     bin_df = get_bin_df(tables, cfg)
 
-    per_bin = (  # noqa: F841
+    per_bin = (
         bin_df.join(per_position, on="position", how="left")
         .with_columns(
             pl.when(pl.col("n") > 100).then(pl.col(PERCENTILES.keys()))
@@ -135,6 +135,7 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
             pl.col("Mean").fill_null(strategy="zero"),
             pl.col(PERCENTILES.keys()).fill_null(float("nan")),
         )
+        .select(SCHEMA.keys())
     )
 
     status_lower_quarter_quality_base = grade_low_is_bad(
@@ -166,8 +167,8 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         Status
             __A "pass", "warn" or "fail" string
         """
-        if status1 == "error" or status2 == "error":
-            return "error"
+        if status1 == "fail" or status2 == "fail":
+            return "fail"
         if status1 == status2:
             return status1
         return "warn"
