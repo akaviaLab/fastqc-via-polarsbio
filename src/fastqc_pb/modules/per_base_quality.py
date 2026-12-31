@@ -6,6 +6,7 @@ import polars as pl
 
 from fastqc_pb.aggregate import Tables
 from fastqc_pb.config import Config
+from fastqc_pb.grouping import base_groups, group_label
 from fastqc_pb.limits import Limits
 from fastqc_pb.types import ModuleResult
 
@@ -23,14 +24,30 @@ SCHEMA = pl.Schema(
     }
 )
 
+#: Percentile columns (in ``SCHEMA`` order) and which percentile each one is.
+PERCENTILES = {
+    "Median": 50,
+    "Lower Quartile": 25,
+    "Upper Quartile": 75,
+    "10th Percentile": 10,
+    "90th Percentile": 90,
+}
+
 
 def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
     """Compute the Per base sequence quality module.
 
-    Phred = ``qchar - tables.encoding.offset``. For each **position**: the mean, plus percentiles
-    50/25/75/10/90 from :func:`~fastqc_pb.modules._common.phred_percentile`. A bin's value is the
-    plain average of its positions' values (FastQC does this, not a pooled percentile), with two
-    FastQC 0.12.1 rules (checked with ``javap``):
+    Phred = ``qchar - tables.encoding.offset``. For each **position**: the mean, plus the
+    50/25/75/10/90th percentiles, which can all come from one ``group_by`` on the position.
+
+    A position's ``p``-th percentile follows FastQC's ``QualityCount.getPercentile``: with
+    ``n`` bases at the position, ``threshold = n * p // 100`` (integer arithmetic). Walk the
+    scores in ascending order; the percentile is the first one whose cumulative count is
+    ``>= threshold``. There is no interpolation. Example: 51 bases of Q20 and 50 of Q40 have
+    median 20 (threshold 50) and upper quartile 40 (threshold 75).
+
+    A bin's value is the plain average of its positions' values (FastQC does this, not a
+    pooled percentile), with two FastQC 0.12.1 rules (checked with ``javap``):
 
     * **Mean**: average over the bin's positions that have at least 1 base
       (0.0 if none).
@@ -49,4 +66,46 @@ def compute(tables: Tables, cfg: Config, limits: Limits) -> ModuleResult:
         or median < ``quality_base_median.error``; ``"warn"`` likewise with the warn
         thresholds; otherwise ``"pass"``. NaN values are skipped.
     """
-    raise NotImplementedError
+    n = pl.col("count").sum()
+    running = pl.col("count").cum_sum()
+    per_position = (
+        tables.pos_qual.with_columns(phred=pl.col("qchar").cast(pl.Int64) - tables.encoding.offset)
+        .sort("position", "phred")
+        .group_by("position", maintain_order=True)
+        .agg(
+            n.alias("n"),
+            ((pl.col("phred") * pl.col("count")).sum() / n).alias("Mean"),
+            *(
+                pl.col("phred").filter(running >= n * p // 100).first().alias(name)
+                for name, p in PERCENTILES.items()
+            ),
+        )
+    )
+
+    bin_groups = base_groups(tables.max_length, cfg.nogroup)
+    bin_rows = [
+        (position, start, group_label(start, end))
+        for start, end in bin_groups
+        for position in range(start, end + 1)
+    ]
+    bin_df = pl.DataFrame(
+        bin_rows,
+        orient="row",
+        schema={"position": pl.UInt32, "start": pl.UInt32, "Base": pl.String},
+    )
+
+    per_bin = (  # noqa: F841
+        bin_df.join(per_position, on="position", how="left")
+        .with_columns(
+            pl.when(pl.col("n") > 100).then(pl.col(PERCENTILES.keys()))
+        )  # This nulls the columns when n NOT greater than 100
+        .group_by(pl.col("start"), pl.col("Base"))
+        .agg(pl.col(["Mean", *list(PERCENTILES.keys())]).mean())
+        .with_columns(
+            pl.col("Mean").fill_null(strategy="zero"),
+            pl.col(PERCENTILES.keys()).fill_null(float("nan")),
+        )
+    )
+
+    #    status_lower_quarter_quality_base = grade_low_is_bad(per_bin.select(pl.col("Lower Quartile").min()).item(), limits[""])  # noqa: E501, ERA001
+    print("Check")
